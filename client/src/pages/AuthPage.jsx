@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
 import '../css/shared.css'
 import '../css/auth.css'
+import { api, setToken } from '../lib/api.js'
+import { clearToken, getToken } from '../lib/api.js'
 
 export default function AuthPage({ mode }) {
   const isSignup = mode === 'signup'
@@ -17,7 +19,7 @@ export default function AuthPage({ mode }) {
     )
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
     if (isSignup && formData.get('password') !== formData.get('confirmPassword')) {
@@ -27,47 +29,28 @@ export default function AuthPage({ mode }) {
 
     const email = String(formData.get('email')).trim().toLowerCase()
     const password = String(formData.get('password'))
-    const remember = formData.get('remember') === 'on'
+    
+    try{
+      setMessage('')
+     if(isSignup){
+       const name = String(formData.get('name')).trim()
+       await api('/auth/register',{
+        method:'POST', 
+        body:{name,email,password}})
 
-    if (isSignup) {
-      const account = {
-        name: String(formData.get('name')).trim(),
-        email,
-        password,
-      }
-      window.localStorage.setItem('my-hub.account', JSON.stringify(account))
-      const session = JSON.stringify({
-        name: account.name,
-        email: account.email,
-      })
-      window.localStorage.removeItem('my-hub.session')
-      window.sessionStorage.removeItem('my-hub.session')
-      window.localStorage.setItem('my-hub.session', session)
-      navigate('/')
-      return
+     }
+     const data = await api('/auth/login',{
+      method:'POST',
+      body:{email,password}
+     })
+     setToken(data.token)
+ 
+     window.localStorage.setItem('my-hub.session', JSON.stringify(data.user))
+     navigate('/')
+
+    }catch(error){
+      setMessage(error.message)
     }
-
-    let account = null
-    try {
-      account = JSON.parse(window.localStorage.getItem('my-hub.account') || 'null')
-    } catch {
-      account = null
-    }
-
-    if (!account || account.email !== email || account.password !== password) {
-      setMessage('No matching local account was found. Create an account first.')
-      return
-    }
-
-    const session = JSON.stringify({
-      name: account.name,
-      email: account.email,
-    })
-    window.localStorage.removeItem('my-hub.session')
-    window.sessionStorage.removeItem('my-hub.session')
-    const sessionStore = remember ? window.localStorage : window.sessionStorage
-    sessionStore.setItem('my-hub.session', session)
-    navigate('/')
   }
 
   return (

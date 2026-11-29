@@ -1,7 +1,7 @@
 import Icon from './Icon.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-
+import { clearToken,getToken } from '../lib/api.js'
 const navigation = [
   { label: 'Overview', icon: 'home', href: '/' },
   { label: 'Passwords', icon: 'lock', href: '/passwords' },
@@ -58,6 +58,9 @@ export default function AppShell({ activePage, children }) {
   const [profile, setProfile] = useState(getProfile)
   const [profileOpen, setProfileOpen] = useState(false)
   const { percent: storagePercent, label: storageLabel } = getStorageUsage()
+useEffect(()=>{
+  if (!getToken()) navigate('/login')
+},[navigate])
 
   useEffect(() => {
     if (!profileOpen) return undefined
@@ -79,6 +82,7 @@ export default function AppShell({ activePage, children }) {
   }, [profileOpen])
 
   function handleLogout() {
+    clearToken()
     window.localStorage.removeItem('my-hub.session')
     window.sessionStorage.removeItem('my-hub.session')
     setProfileOpen(false)
