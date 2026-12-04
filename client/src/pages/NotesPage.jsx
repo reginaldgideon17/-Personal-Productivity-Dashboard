@@ -87,18 +87,17 @@ export default function NotesPage() {
   }
 
   async function deleteNote() {
-    // const remainingNotes = notes.filter((note) => note.id !== selectedId)
-    // setNotes(remainingNotes)
-    // setSelectedId(remainingNotes[0]?.id ?? null)
-    // setSaveMessage('')
-    if(!selectedId) return
+  
+    if(!selectedNote) return
+    
     try{
-      const deleted = await api(`/notes/${selectedNote.id}`,{
+     await api(`/notes/${selectedNote.id}`,{
         method: "DELETE"
       })
-      
-
-
+    const remainingNotes = notes.filter((note) => note.id !== selectedId)
+    setNotes(remainingNotes)
+    setSelectedId(remainingNotes[0]?.id ?? null)
+    setSaveMessage('')
     }
     catch(err){
       setError(err.message)
