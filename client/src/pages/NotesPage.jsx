@@ -3,7 +3,7 @@ import ActionButton from '../components/ActionButton.jsx'
 import AppShell from '../components/AppShell.jsx'
 import Icon from '../components/Icon.jsx'
 import PageHeader from '../components/PageHeader.jsx'
-import {api, getToken} from '../lib/api.js'
+import { api, getToken } from '../lib/api.js'
 import '../css/shared.css'
 import '../css/notes.css'
 
@@ -17,10 +17,10 @@ function NoteCard({ note, selected, onSelect }) {
     </article>
   )
 }
- function formatDate(value){
-    return new Date(value).toLocaleString()
+function formatDate(value) {
+  return new Date(value).toLocaleString()
 
-  }
+}
 
 export default function NotesPage() {
   const [notes, setNotes] = useState([])
@@ -31,19 +31,19 @@ export default function NotesPage() {
   const selectedNote = notes.find((note) => note.id === selectedId)
   const visibleNotes = notes.filter((note) => `${note.title} ${note.content}`.toLowerCase().includes(search.toLowerCase()))
 
-  async function loadNotes(){
-    try{
+  async function loadNotes() {
+    try {
       const data = await api('/notes')
       setNotes(data.data)
     }
-    catch(err){
+    catch (err) {
       setError(err.message)
     }
   }
-  useEffect(()=>{
-   loadNotes()
-  },[])
- 
+  useEffect(() => {
+    loadNotes()
+  }, [])
+
   function updateSelectedNote(field, value) {
     setNotes((currentNotes) => currentNotes.map((note) => (
       note.id === selectedId ? { ...note, [field]: value } : note
@@ -51,31 +51,59 @@ export default function NotesPage() {
     setSaveMessage('')
   }
 
-  function createNote() {
-    const id = Date.now()
-    const newNote = { id, title: 'Untitled note', date: 'Just now', category: 'Personal', content: '' }
-    setNotes((currentNotes) => [newNote, ...currentNotes])
-    setSelectedId(id)
-    setSearch('')
-    setSaveMessage('')
+  async function createNote() {
+
+    try {
+      const newNote = await api('/notes', {
+        method: 'POST',
+      body:{ title:'Untitled note', content:""}
+      })
+     setNotes((currentNotes)=>[newNote, ...currentNotes])
+       setSelectedId(newNote.id)
+     setSearch('')
+     setSaveMessage('')
+    }
+    catch (err) {
+      setError(err.message)
+    }
   }
 
-  function saveNote() {
-    if (!selectedNote) return
-
-    setNotes((currentNotes) => currentNotes.map((note) => (
-      note.id === selectedId
-        ? { ...note, title: note.title.trim() || 'Untitled note', date: 'Just now' }
-        : note
+  async function saveNote() {
+  
+    if(!selectedNote) return
+    try{
+      const saved =  await api(`/notes/${selectedNote.id}`,{
+        method: 'PUT',
+        body:{title: selectedNote.title, content: selectedNote.content}
+      })
+       setNotes((currentNotes) => currentNotes.map((note) => (
+      note.id === saved.id ? saved : note
     )))
-    setSaveMessage('Saved')
+      setSaveMessage('Saved')
+    }catch(err){
+      setError(err.message)
+    }
+
   }
 
-  function deleteNote() {
-    const remainingNotes = notes.filter((note) => note.id !== selectedId)
-    setNotes(remainingNotes)
-    setSelectedId(remainingNotes[0]?.id ?? null)
-    setSaveMessage('')
+  async function deleteNote() {
+    // const remainingNotes = notes.filter((note) => note.id !== selectedId)
+    // setNotes(remainingNotes)
+    // setSelectedId(remainingNotes[0]?.id ?? null)
+    // setSaveMessage('')
+    if(!selectedId) return
+    try{
+      const deleted = await api(`/notes/${selectedNote.id}`,{
+        method: "DELETE"
+      })
+      
+
+
+    }
+    catch(err){
+      setError(err.message)
+    }
+
   }
 
   return (
