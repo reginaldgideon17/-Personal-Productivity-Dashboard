@@ -23,7 +23,7 @@ export async function setDone(id,userId, done) {
         `,[done,id,userId])
         return results.rows[0]
 }
-export async function deleteTod(id,userId) {
+export async function deleteTodo(id,userId) {
     const results = pool.query(`
         DELETE FROM todos WHERE id = $1 AND user_id =$2 RETURNING id
         `,
