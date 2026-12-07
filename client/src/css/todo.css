@@ -25,6 +25,10 @@
 .todo-row.is-done .todo-checkbox { border-color: var(--blue); background: var(--blue); }
 .todo-row.is-done .todo-copy strong { color: #778092; text-decoration: line-through; }
 .todo-row.is-done .todo-category { background: #eff1f4; color: #697283; }
+.todo-title { cursor: text; }
+.todo-edit-input { width: 100%; height: 32px; padding: 0 9px; border: 1px solid var(--blue); border-radius: 7px; color: #171b24; font: inherit; font-size: 13px; }
+.todo-delete { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #8b94a5; cursor: pointer; }
+.todo-delete:hover { background: #fdeaec; color: #b13e4b; }
 .todo-empty { padding: 20px 0; color: var(--muted); font-size: 12px; text-align: center; }
 .progress-panel { padding: 22px; }
 .progress-panel .section-card-heading { margin-bottom: 25px; }

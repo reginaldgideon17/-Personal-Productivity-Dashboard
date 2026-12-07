@@ -3,7 +3,7 @@ import ActionButton from '../components/ActionButton.jsx'
 import AppShell from '../components/AppShell.jsx'
 import Icon from '../components/Icon.jsx'
 import PageHeader from '../components/PageHeader.jsx'
-import { api, getToken } from '../lib/api.js'
+import { api } from '../lib/api.js'
 import '../css/shared.css'
 import '../css/notes.css'
 
