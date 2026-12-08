@@ -25,6 +25,7 @@ function kindOf(file) {
   if (mime === 'application/pdf' || ext === 'pdf') return 'pdf'
   if (mime.startsWith('video/')) return 'video'
   if (mime.startsWith('audio/')) return 'audio'
+  if (mime === 'text/html' || ext === 'html' || ext === 'htm') return 'html'
   if (ext === 'docx') return 'docx'
   if (['pptx', 'ppt', 'xlsx', 'xls', 'doc'].includes(ext)) return 'office'
   if (mime.startsWith('text/') || TEXT_EXTENSIONS.includes(ext)) return 'text'
@@ -48,6 +49,7 @@ function FileViewer({ file, onClose }) {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [showSource, setShowSource] = useState(false)
   const docxRef = useRef(null)
   const kind = kindOf(file)
 
@@ -60,10 +62,10 @@ function FileViewer({ file, onClose }) {
         const url = data.data.url
         if (cancelled) return
 
-        if (kind === 'text') {
+        if (kind === 'text' || kind === 'html') {
           const res = await fetch(url)
           const body = await res.text()
-          if (!cancelled) setText(body.slice(0, 200000))
+          if (!cancelled) setText(kind === 'html' ? body : body.slice(0, 200000))
         }
         if (kind === 'docx') {
           const res = await fetch(url)
@@ -105,6 +107,7 @@ function FileViewer({ file, onClose }) {
           <strong>{file.name}</strong>
           <span className="viewer-actions">
             {link && <a className="action-button action-button-outline" href={link} rel="noreferrer" target="_blank">Open in new tab</a>}
+            {kind === 'html' && <ActionButton onClick={() => setShowSource((shown) => !shown)}>{showSource ? 'Show page' : 'Show code'}</ActionButton>}
             <ActionButton onClick={handleDownload}>Download</ActionButton>
             <ActionButton onClick={onClose} variant="primary">Close</ActionButton>
           </span>
@@ -117,6 +120,10 @@ function FileViewer({ file, onClose }) {
           {link && kind === 'pdf' && <iframe className="viewer-frame" src={link} title={file.name} />}
           {link && kind === 'video' && <video className="viewer-media" controls src={link} />}
           {link && kind === 'audio' && <audio className="viewer-audio" controls src={link} />}
+          {link && kind === 'html' && (showSource
+            ? <pre className="viewer-text">{text}</pre>
+            : <iframe className="viewer-frame" sandbox="allow-scripts" srcDoc={text} title={file.name} />
+          )}
           {link && kind === 'text' && <pre className="viewer-text">{text}</pre>}
           {link && kind === 'office' && (
             <iframe
@@ -144,7 +151,7 @@ function FolderCard({ folder, onOpen }) {
 
 function FileRow({ file, folders, onView, onDownload, onMove, onDelete }) {
   const ext = extensionOf(file.name).slice(0, 4).toUpperCase() || 'FILE'
-  const folder = folders.find((item) => item.id === file.folder_id)
+  const folder = folders.find((item) => Number(item.id) === Number(file.folder_id))
 
   return (
     <div className="file-row">
@@ -189,7 +196,7 @@ export default function FilesPage() {
   const openFolder = folders.find((folder) => folder.id === openFolderId)
   const query = search.toLowerCase()
   const visibleFiles = files.filter((file) =>
-    (!openFolder || file.folder_id === openFolder.id) && file.name.toLowerCase().includes(query)
+    (!openFolder || Number(file.folder_id) === Number(openFolder.id)) && file.name.toLowerCase().includes(query)
   )
   const visibleFolders = folders.filter((folder) => folder.name.toLowerCase().includes(query))
   const usedPercent = usage.limit ? Math.min(100, (usage.used / usage.limit) * 100) : 0
