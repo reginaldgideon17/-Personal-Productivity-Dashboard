@@ -1,3 +1,5 @@
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+
 export function getToken(){
 return window.localStorage.getItem('my-hub.token')
 }
@@ -26,7 +28,7 @@ export async function api(path, options ={}){
     } else if(options.body){
         body = JSON.stringify(options.body)
     }
-    const res = await fetch('/api'+path,{
+    const res = await fetch(`${API_BASE_URL}/api${path}`,{
         method:options.method || 'GET',
         headers: headers,
         body: body,
