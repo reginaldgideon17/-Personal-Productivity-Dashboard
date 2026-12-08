@@ -5,7 +5,9 @@ import AppShell from '../components/AppShell.jsx'
 import Icon from '../components/Icon.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import SectionCard from '../components/SectionCard.jsx'
+import StorageMeter from '../components/StorageMeter.jsx'
 import { api } from '../lib/api.js'
+import formatSize from '../lib/formatSize.js'
 import '../css/shared.css'
 import '../css/files.css'
 
@@ -30,12 +32,6 @@ function kindOf(file) {
   if (['pptx', 'ppt', 'xlsx', 'xls', 'doc'].includes(ext)) return 'office'
   if (mime.startsWith('text/') || TEXT_EXTENSIONS.includes(ext)) return 'text'
   return 'other'
-}
-
-function formatSize(bytes) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 // Asks the server for a download link, then the browser downloads it
@@ -184,12 +180,13 @@ function FileRow({ file, folders, onView, onDownload, onMove, onDelete }) {
 export default function FilesPage() {
   const [folders, setFolders] = useState([])
   const [files, setFiles] = useState([])
-  const [usage, setUsage] = useState({ used: 0, limit: 0 })
+  const [usage, setUsage] = useState(null)
   const [openFolderId, setOpenFolderId] = useState(null)
   const [search, setSearch] = useState('')
   const [showNewFolder, setShowNewFolder] = useState(false)
   const [newFolderName, setNewFolderName] = useState('')
   const [error, setError] = useState('')
+  const [storageError, setStorageError] = useState('')
   const [uploading, setUploading] = useState(false)
   const [viewing, setViewing] = useState(null)
 
@@ -199,7 +196,6 @@ export default function FilesPage() {
     (!openFolder || Number(file.folder_id) === Number(openFolder.id)) && file.name.toLowerCase().includes(query)
   )
   const visibleFolders = folders.filter((folder) => folder.name.toLowerCase().includes(query))
-  const usedPercent = usage.limit ? Math.min(100, (usage.used / usage.limit) * 100) : 0
 
   async function loadAll() {
     try {
@@ -211,8 +207,10 @@ export default function FilesPage() {
       setFolders(folderData.data)
       setFiles(fileData.data)
       setUsage(usageData.data)
+      setStorageError('')
     } catch (error) {
       setError(error.message)
+      setStorageError(error.message)
     }
   }
 
@@ -314,7 +312,7 @@ export default function FilesPage() {
   }
 
   return (
-    <AppShell activePage="Files">
+    <AppShell activePage="Files" storageError={storageError} storageUsage={usage}>
       <div className="files-content">
         <PageHeader
           title="Files"
@@ -332,10 +330,7 @@ export default function FilesPage() {
             </>
           }
         />
-        <div className="storage-meter">
-          <div className="storage-bar"><span style={{ width: `${usedPercent}%` }} /></div>
-          <small>{formatSize(usage.used)} of {formatSize(usage.limit)} used</small>
-        </div>
+        <StorageMeter error={storageError} loading={!usage && !storageError} usage={usage} />
         {error && <p className="files-error" role="alert">{error}</p>}
         {showNewFolder && (
           <form className="file-create-form" onSubmit={createFolder}>

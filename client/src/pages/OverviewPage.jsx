@@ -20,6 +20,16 @@ function SummaryCard({ item }) {
   )
 }
 
+function OverviewEmpty({ icon, title, description }) {
+  return (
+    <div className="overview-empty">
+      <span className="overview-empty-icon"><Icon name={icon} size={18} /></span>
+      <strong>{title}</strong>
+      <small>{description}</small>
+    </div>
+  )
+}
+
 export default function OverviewPage() {
   const [tasks, ,tasksError] = useLocalStorageState('my-hub.tasks')
   const [notes, , notesError] = useLocalStorageState('my-hub.notes')
@@ -74,7 +84,13 @@ export default function OverviewPage() {
                   </div>
                 </Link>
               ))}
-              {visibleTasks.length === 0 && <p className="overview-empty">{search ? 'No tasks match your search.' : 'No tasks yet.'}</p>}
+              {visibleTasks.length === 0 && (
+                <OverviewEmpty
+                  description={search ? 'Try another search to find a task.' : 'Add a task or reminder to get started.'}
+                  icon="checkSquare"
+                  title={search ? 'No matching tasks' : 'Nothing on your list yet'}
+                />
+              )}
             </div>
             <div className="add-task-row">
               <Link to="/todo">Add a task or reminder</Link>
@@ -92,7 +108,13 @@ export default function OverviewPage() {
                   </article>
                 </Link>
               ))}
-              {visibleNotes.length === 0 && <p className="overview-empty">{search ? 'No notes match your search.' : 'No notes yet.'}</p>}
+              {visibleNotes.length === 0 && (
+                <OverviewEmpty
+                  description={search ? 'Try another search to find a note.' : 'Create a note to keep an idea close at hand.'}
+                  icon="fileText"
+                  title={search ? 'No matching notes' : 'Your notes will show up here'}
+                />
+              )}
             </div>
           </SectionCard>
 
@@ -114,7 +136,13 @@ export default function OverviewPage() {
                   </Link>
                 )
               })}
-              {visibleFolders.length === 0 && <p className="overview-empty">{search ? 'No folders match your search.' : 'No folders yet.'}</p>}
+              {visibleFolders.length === 0 && (
+                <OverviewEmpty
+                  description={search ? 'Try another search to find a folder.' : 'Create a folder to organize your files.'}
+                  icon="folder"
+                  title={search ? 'No matching folders' : 'No folders yet'}
+                />
+              )}
             </div>
           </SectionCard>
 
@@ -128,7 +156,13 @@ export default function OverviewPage() {
                   </div>
                 </Link>
               ))}
-              {visibleLogins.length === 0 && <p className="overview-empty">{search ? 'No logins match your search.' : 'No saved logins yet.'}</p>}
+              {visibleLogins.length === 0 && (
+                <OverviewEmpty
+                  description={search ? 'Try another search to find a saved login.' : 'Add a login to keep it ready when you need it.'}
+                  icon="lock"
+                  title={search ? 'No matching logins' : 'Your vault is ready'}
+                />
+              )}
             </div>
           </SectionCard>
         </div>

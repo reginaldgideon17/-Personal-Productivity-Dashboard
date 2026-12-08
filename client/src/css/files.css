@@ -53,9 +53,6 @@
 /* ---- Step 13: clickable folders, storage bar, viewer ---- */
 .folder-card-button { width: 100%; cursor: pointer; text-align: left; font: inherit; }
 .folder-card-button:hover { border-color: var(--blue); }
-.storage-meter { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; color: var(--muted); font-size: 11px; }
-.storage-bar { width: 180px; height: 6px; overflow: hidden; border-radius: 999px; background: #e8ecf2; }
-.storage-bar span { display: block; height: 100%; background: var(--blue); }
 .files-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; color: var(--muted); font-size: 13px; }
 .files-crumbs button { padding: 0; border: 0; background: none; color: var(--blue); cursor: pointer; font: inherit; }
 .files-crumbs strong { color: #171b24; }

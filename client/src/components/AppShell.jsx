@@ -1,7 +1,8 @@
 import Icon from './Icon.jsx'
+import StorageMeter from './StorageMeter.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { clearToken,getToken } from '../lib/api.js'
+import { api, clearToken, getToken } from '../lib/api.js'
 const navigation = [
   { label: 'Overview', icon: 'home', href: '/' },
   { label: 'Passwords', icon: 'lock', href: '/passwords' },
@@ -37,30 +38,39 @@ function getInitials(name) {
     .join('')
 }
 
-function getStorageUsage() {
-  let bytes = 0
-  for (let index = 0; index < window.localStorage.length; index += 1) {
-    const key = window.localStorage.key(index)
-    if (!key?.startsWith('my-hub.')) continue
-    bytes += key.length + (window.localStorage.getItem(key)?.length ?? 0)
-  }
-
-  const megabytes = bytes / (1024 * 1024)
-  return {
-    percent: Math.min(100, Math.round((bytes / (5 * 1024 * 1024)) * 100)),
-    label: `${megabytes < 0.1 ? '<0.1' : megabytes.toFixed(1)} of 5 MB`,
-  }
-}
-
-export default function AppShell({ activePage, children }) {
+export default function AppShell({
+  activePage,
+  children,
+  storageUsage: pageStorageUsage,
+  storageError: pageStorageError = '',
+}) {
   const navigate = useNavigate()
   const profileRef = useRef(null)
   const [profile, setProfile] = useState(getProfile)
   const [profileOpen, setProfileOpen] = useState(false)
-  const { percent: storagePercent, label: storageLabel } = getStorageUsage()
+  const [remoteStorageUsage, setRemoteStorageUsage] = useState(null)
+  const [remoteStorageError, setRemoteStorageError] = useState('')
+  const isFilesPage = activePage === 'Files'
+  const storageUsage = isFilesPage ? pageStorageUsage : remoteStorageUsage
+  const storageError = isFilesPage ? pageStorageError : remoteStorageError
 useEffect(()=>{
   if (!getToken()) navigate('/login')
 },[navigate])
+
+  useEffect(() => {
+    if (isFilesPage || !getToken()) return undefined
+
+    let cancelled = false
+    api('/files/usage')
+      .then((response) => {
+        if (!cancelled) setRemoteStorageUsage(response.data)
+      })
+      .catch((error) => {
+        if (!cancelled) setRemoteStorageError(error.message)
+      })
+
+    return () => { cancelled = true }
+  }, [isFilesPage])
 
   useEffect(() => {
     if (!profileOpen) return undefined
@@ -112,15 +122,12 @@ useEffect(()=>{
         </nav>
 
         <div className="hub-sidebar-bottom">
-          <div className="storage-card">
-            <div className="storage-card-label">
-              <strong>Storage</strong>
-              <small>{storageLabel}</small>
-            </div>
-            <div className="progress-track" aria-label={`${storagePercent}% of local storage used`}>
-              <span style={{ width: `${storagePercent}%` }} />
-            </div>
-          </div>
+          <StorageMeter
+            error={storageError}
+            loading={!storageUsage && !storageError}
+            title="Storage"
+            usage={storageUsage}
+          />
           <div className="profile-control" ref={profileRef}>
             <button
               aria-controls="profile-menu"
