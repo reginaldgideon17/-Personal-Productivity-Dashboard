@@ -1,4 +1,3 @@
-
 export function getToken(){
 return window.localStorage.getItem('my-hub.token')
 }
@@ -11,17 +10,26 @@ export function clearToken(){
 
 }
 export async function api(path, options ={}){
-    const headers={
-        'Content-Type': 'application/json'
+    // A file upload sends FormData. The browser must set its own Content-Type for that.
+    const isForm = options.body instanceof FormData
+    const headers={}
+    if(!isForm){
+        headers['Content-Type'] = 'application/json'
     }
     const token = getToken()
     if(token){
         headers.Authorization = 'Bearer ' + token
     }
+    let body
+    if(isForm){
+        body = options.body
+    } else if(options.body){
+        body = JSON.stringify(options.body)
+    }
     const res = await fetch('/api'+path,{
         method:options.method || 'GET',
         headers: headers,
-        body: options.body? JSON.stringify(options.body): undefined,
+        body: body,
     })
     if (res.status === 204) return null
     const data = await res.json()
@@ -29,4 +37,4 @@ export async function api(path, options ={}){
         throw new Error(data.error || 'Something went wrong')
     }
     return data
-}       
+}
