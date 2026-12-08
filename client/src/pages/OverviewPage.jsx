@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ActionButton from '../components/ActionButton.jsx'
 import AppShell from '../components/AppShell.jsx'
 import Icon from '../components/Icon.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import SectionCard from '../components/SectionCard.jsx'
+import { api } from '../lib/api.js'
 import useLocalStorageState from '../hooks/useLocalStorageState.js'
 import '../css/shared.css'
 import '../css/overview.css'
@@ -20,6 +21,13 @@ function SummaryCard({ item }) {
   )
 }
 
+function formatDay(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
 function OverviewEmpty({ icon, title, description }) {
   return (
     <div className="overview-empty">
@@ -31,15 +39,43 @@ function OverviewEmpty({ icon, title, description }) {
 }
 
 export default function OverviewPage() {
-  const [tasks, ,tasksError] = useLocalStorageState('my-hub.tasks')
-  const [notes, , notesError] = useLocalStorageState('my-hub.notes')
-  const [folders, , foldersError] = useLocalStorageState('my-hub.folders')
-  const [files, , filesError] = useLocalStorageState('my-hub.files')
+  const [tasks, setTasks] = useState([])
+  const [notes, setNotes] = useState([])
+  const [folders, setFolders] = useState([])
+  const [files, setFiles] = useState([])
+  const [loadError, setLoadError] = useState('')
+  // Passwords stay in the browser until step 14 (the encrypted vault)
   const [passwords, , passwordsError] = useLocalStorageState('my-hub.passwords')
   const [search, setSearch] = useState('')
+
+  async function loadOverview() {
+    try {
+      const [taskData, noteData, folderData, fileData] = await Promise.all([
+        api('/todos'),
+        api('/notes'),
+        api('/folders'),
+        api('/files'),
+      ])
+      setTasks(taskData.data)
+      setNotes(noteData.data)
+      setFolders(folderData.data)
+      setFiles(fileData.data)
+      setLoadError('')
+    } catch (error) {
+      setLoadError(error.message)
+    }
+  }
+
+  useEffect(() => {
+    loadOverview()
+  }, [])
+
   const matching = (value) => value.toLowerCase().includes(search.toLowerCase())
   const openTasks = tasks.filter((task) => !task.done)
-  const visibleTasks = tasks.filter((task) => matching(`${task.title} ${task.due}`)).slice(0, 4)
+  const visibleTasks = [...tasks]
+    .sort((a, b) => Number(a.done) - Number(b.done))
+    .filter((task) => matching(`${task.title} ${task.due_date}`))
+    .slice(0, 4)
   const visibleNotes = notes.filter((note) => matching(`${note.title} ${note.content}`)).slice(0, 3)
   const visibleFolders = folders.filter((folder) => matching(folder.name)).slice(0, 6)
   const visibleLogins = passwords.filter((login) => matching(`${login.name} ${login.account}`)).slice(0, 4)
@@ -55,7 +91,7 @@ export default function OverviewPage() {
     day: 'numeric',
     year: 'numeric',
   }))
-  const storageError = tasksError || notesError || foldersError || filesError || passwordsError
+  const storageError = loadError || passwordsError
   return (
     <AppShell activePage="Overview">
       <div className="overview-content">
@@ -80,7 +116,7 @@ export default function OverviewPage() {
                 <Link className="overview-item-link" key={task.id} to="/todo">
                   <div className={`overview-task${task.done ? ' is-done' : ''}`}>
                     <span className="task-check">{task.done && <Icon name="check" size={14} />}</span>
-                    <span><strong>{task.title}</strong><small>{task.done ? 'Completed' : task.due}</small></span>
+                    <span><strong>{task.title}</strong><small>{task.done ? 'Completed' : formatDay(task.due_date)}</small></span>
                   </div>
                 </Link>
               ))}
@@ -103,7 +139,7 @@ export default function OverviewPage() {
               {visibleNotes.map((note) => (
                 <Link className="overview-item-link" key={note.id} to="/notes">
                   <article className="overview-note">
-                    <div><strong>{note.title}</strong><small>{note.date}</small></div>
+                    <div><strong>{note.title}</strong><small>{formatDay(note.updated_at)}</small></div>
                     <p>{note.content}</p>
                   </article>
                 </Link>
@@ -125,7 +161,7 @@ export default function OverviewPage() {
           >
             <div className="overview-folder-grid">
               {visibleFolders.map((folder) => {
-                const count = files.filter((file) => file.folderId === folder.id).length
+                const count = folder.file_count
                 return (
                   <Link className="overview-item-link" key={folder.id} to="/files">
                     <article className="overview-folder">

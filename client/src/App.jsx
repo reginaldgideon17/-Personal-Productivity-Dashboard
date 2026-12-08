@@ -9,11 +9,11 @@ import SettingsPage from './pages/SettingsPage.jsx'
 import { useEffect } from 'react'
 export default function App() {
   useEffect(() => {
-    let theme = 'purple'
+    let theme = 'blue'
     try {
-      theme = window.localStorage.getItem('my-hub.theme') || 'purple'
+      theme = window.localStorage.getItem('my-hub.theme') || 'blue'
     } catch {
-      theme = 'purple'
+      theme = 'blue'
     }
     document.documentElement.dataset.theme = theme
   }, [])

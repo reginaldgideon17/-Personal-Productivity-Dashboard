@@ -7,6 +7,12 @@ import '../css/settings.css'
 
 const themes = [
   {
+    id: 'blue',
+    name: 'Ocean Blue',
+    description: 'Bright blue sidebar with a clean white workspace',
+    colors: ['#2160c4', '#e8f0fc', '#2160c4'],
+  },
+  {
     id: 'purple',
     name: 'Soft Purple',
     description: 'Lavender accents with a charcoal sidebar',
@@ -29,9 +35,9 @@ const themes = [
 export default function SettingsPage() {
   const [theme, setTheme] = useState(() => {
     try {
-      return window.localStorage.getItem('my-hub.theme') || 'purple'
+      return window.localStorage.getItem('my-hub.theme') || 'blue'
     } catch {
-      return 'purple'
+      return 'blue'
     }
   })
   const [message, setMessage] = useState('')

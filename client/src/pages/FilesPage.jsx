@@ -4,7 +4,6 @@ import ActionButton from '../components/ActionButton.jsx'
 import AppShell from '../components/AppShell.jsx'
 import Icon from '../components/Icon.jsx'
 import PageHeader from '../components/PageHeader.jsx'
-import SectionCard from '../components/SectionCard.jsx'
 import StorageMeter from '../components/StorageMeter.jsx'
 import { api } from '../lib/api.js'
 import formatSize from '../lib/formatSize.js'
@@ -135,44 +134,84 @@ function FileViewer({ file, onClose }) {
   )
 }
 
-function FolderCard({ folder, onOpen }) {
+// Colour and label for the little file-type badge
+function fileBadge(file) {
+  const ext = extensionOf(file.name)
+  const kind = kindOf(file)
+  let tone = 'other'
+  if (ext === 'pdf') tone = 'pdf'
+  else if (['doc', 'docx'].includes(ext)) tone = 'doc'
+  else if (['xls', 'xlsx', 'csv'].includes(ext)) tone = 'sheet'
+  else if (['ppt', 'pptx'].includes(ext)) tone = 'slides'
+  else if (kind === 'image') tone = 'image'
+  else if (kind === 'html') tone = 'html'
+  else if (kind === 'video' || kind === 'audio') tone = 'media'
+  return { label: (ext || 'file').slice(0, 4).toUpperCase(), tone }
+}
+
+function formatWhen(value) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const day = date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+  const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  return `${day} · ${time}`
+}
+
+function FolderCard({ folder, isOpen, onToggle }) {
+  const count = Number(folder.file_count) || 0
   return (
-    <button className="folder-card folder-card-button" onClick={() => onOpen(folder.id)} type="button">
-      <Icon className="large-folder-icon" name="folder" size={27} />
-      <strong>{folder.name}</strong>
-      <small>{folder.file_count} {folder.file_count === 1 ? 'file' : 'files'}</small>
+    <button
+      aria-pressed={isOpen}
+      className={`folder-card${isOpen ? ' is-open' : ''}`}
+      onClick={() => onToggle(folder)}
+      type="button"
+    >
+      <span className="folder-card-top">{count} {count === 1 ? 'file' : 'files'}</span>
+      <span className="folder-card-bottom">
+        <small>FOLDER</small>
+        <strong>{folder.name}</strong>
+      </span>
     </button>
   )
 }
 
 function FileRow({ file, folders, onView, onDownload, onMove, onDelete }) {
-  const ext = extensionOf(file.name).slice(0, 4).toUpperCase() || 'FILE'
+  const { label, tone } = fileBadge(file)
   const folder = folders.find((item) => Number(item.id) === Number(file.folder_id))
 
   return (
-    <div className="file-row">
-      <span className="file-type">{ext}</span>
-      <button className="file-name file-open" onClick={() => onView(file)} type="button">
-        <strong>{file.name}</strong>
-        <small>{folder ? folder.name : 'Unfiled'}</small>
+    <div className="file-row" role="row">
+      <button className="file-cell-name" onClick={() => onView(file)} type="button">
+        <span className={`file-badge tone-${tone}`}>{label}</span>
+        <span className="file-name-text">
+          <strong>{file.name}</strong>
+          <small>{folder ? folder.name : 'Unfiled'} · {formatSize(file.size_bytes)}</small>
+        </span>
       </button>
-      <span className="file-detail">{formatSize(file.size_bytes)}</span>
-      <select
-        aria-label={`Move ${file.name}`}
-        className="file-move"
-        onChange={(event) => onMove(file, event.currentTarget.value)}
-        value={file.folder_id ?? ''}
-      >
-        <option value="">Unfiled</option>
-        {folders.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-      </select>
-      <ActionButton onClick={() => onView(file)}>View</ActionButton>
-      <ActionButton ariaLabel={`Download ${file.name}`} onClick={() => onDownload(file)}>
-        <Icon name="download" size={15} />
-      </ActionButton>
-      <ActionButton ariaLabel={`Delete ${file.name}`} onClick={() => onDelete(file)}>
-        <Icon name="trash" size={15} />
-      </ActionButton>
+      <span className="file-cell col-folder">
+        <select
+          aria-label={`Folder for ${file.name}`}
+          className="file-move"
+          onChange={(event) => onMove(file, event.currentTarget.value)}
+          value={file.folder_id ?? ''}
+        >
+          <option value="">Unfiled</option>
+          {folders.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </span>
+      <span className="file-cell col-date">{formatWhen(file.created_at)}</span>
+      <span className="file-cell col-size">{formatSize(file.size_bytes)}</span>
+      <span className="file-cell col-actions">
+        <button aria-label={`View ${file.name}`} className="icon-button" onClick={() => onView(file)} title="View" type="button">
+          <Icon name="eye" size={16} />
+        </button>
+        <button aria-label={`Download ${file.name}`} className="icon-button" onClick={() => onDownload(file)} title="Download" type="button">
+          <Icon name="download" size={16} />
+        </button>
+        <button aria-label={`Delete ${file.name}`} className="icon-button icon-button-danger" onClick={() => onDelete(file)} title="Delete" type="button">
+          <Icon name="trash" size={16} />
+        </button>
+      </span>
     </div>
   )
 }
@@ -190,7 +229,9 @@ export default function FilesPage() {
   const [uploading, setUploading] = useState(false)
   const [viewing, setViewing] = useState(null)
 
-  const openFolder = folders.find((folder) => folder.id === openFolderId)
+  const openFolder = openFolderId === null
+    ? undefined
+    : folders.find((folder) => Number(folder.id) === Number(openFolderId))
   const query = search.toLowerCase()
   const visibleFiles = files.filter((file) =>
     (!openFolder || Number(file.folder_id) === Number(openFolder.id)) && file.name.toLowerCase().includes(query)
@@ -217,6 +258,10 @@ export default function FilesPage() {
   useEffect(() => {
     loadAll()
   }, [])
+
+  function toggleFolder(folder) {
+    setOpenFolderId((current) => (Number(current) === Number(folder.id) && current !== null ? null : folder.id))
+  }
 
   async function createFolder(event) {
     event.preventDefault()
@@ -315,7 +360,7 @@ export default function FilesPage() {
     <AppShell activePage="Files" storageError={storageError} storageUsage={usage}>
       <div className="files-content">
         <PageHeader
-          title="Files"
+          title="My Files"
           subtitle={`${files.length} ${files.length === 1 ? 'file' : 'files'} in ${folders.length} ${folders.length === 1 ? 'folder' : 'folders'}`}
           searchPlaceholder="Search files"
           searchValue={search}
@@ -344,27 +389,42 @@ export default function FilesPage() {
           </form>
         )}
 
-        {openFolder ? (
-          <div className="files-crumbs">
-            <button onClick={() => setOpenFolderId(null)} type="button">All files</button>
-            <span>/</span>
-            <strong>{openFolder.name}</strong>
-            <span className="files-crumbs-actions">
-              <ActionButton onClick={renameFolder}>Rename</ActionButton>
-              <ActionButton onClick={deleteFolder}>Delete folder</ActionButton>
-            </span>
+        <section className="files-block">
+          <h2 className="files-label">Folders</h2>
+          <div className="folders-grid">
+            {visibleFolders.map((folder) => (
+              <FolderCard
+                folder={folder}
+                isOpen={Boolean(openFolder) && Number(openFolder.id) === Number(folder.id)}
+                key={folder.id}
+                onToggle={toggleFolder}
+              />
+            ))}
+            {visibleFolders.length === 0 && (
+              <p className="files-empty">{search ? 'No folders match your search.' : 'No folders yet. Create one to organize your files.'}</p>
+            )}
           </div>
-        ) : (
-          <SectionCard title="Folders" className="folders-panel">
-            <div className="folders-grid">
-              {visibleFolders.map((folder) => <FolderCard folder={folder} key={folder.id} onOpen={setOpenFolderId} />)}
-              {visibleFolders.length === 0 && <p className="files-empty">{search ? 'No folders match your search.' : 'No folders yet. Create one to organize your files.'}</p>}
-            </div>
-          </SectionCard>
-        )}
+        </section>
 
-        <SectionCard title={openFolder ? `Files in ${openFolder.name}` : 'All files'} className="recent-files-panel">
-          <div className="recent-files-list">
+        <section className="files-block">
+          <div className="files-label-row">
+            <h2 className="files-label">{openFolder ? `Files in ${openFolder.name}` : 'All files'}</h2>
+            {openFolder && (
+              <span className="files-label-actions">
+                <button className="text-button" onClick={() => setOpenFolderId(null)} type="button">Show all</button>
+                <button className="text-button" onClick={renameFolder} type="button">Rename</button>
+                <button className="text-button text-button-danger" onClick={deleteFolder} type="button">Delete folder</button>
+              </span>
+            )}
+          </div>
+          <div className="file-table" role="table">
+            <div className="file-table-head" role="row">
+              <span>Name</span>
+              <span className="col-folder">Folder</span>
+              <span className="col-date">Last modified</span>
+              <span className="col-size">File size</span>
+              <span className="col-actions" />
+            </div>
             {visibleFiles.map((file) => (
               <FileRow
                 file={file}
@@ -376,9 +436,11 @@ export default function FilesPage() {
                 onView={setViewing}
               />
             ))}
-            {visibleFiles.length === 0 && <p className="files-empty">{search ? 'No files match your search.' : openFolder ? 'This folder is empty. Upload a file to add it here.' : 'No files yet. Upload a file to get started.'}</p>}
+            {visibleFiles.length === 0 && (
+              <p className="files-empty">{search ? 'No files match your search.' : openFolder ? 'This folder is empty. Upload a file to add it here.' : 'No files yet. Upload a file to get started.'}</p>
+            )}
           </div>
-        </SectionCard>
+        </section>
       </div>
       {viewing && <FileViewer file={viewing} onClose={() => setViewing(null)} />}
     </AppShell>

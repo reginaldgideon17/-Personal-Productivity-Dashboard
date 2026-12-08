@@ -53,9 +53,10 @@ export default function AppShell({
   const isFilesPage = activePage === 'Files'
   const storageUsage = isFilesPage ? pageStorageUsage : remoteStorageUsage
   const storageError = isFilesPage ? pageStorageError : remoteStorageError
-useEffect(()=>{
-  if (!getToken()) navigate('/login')
-},[navigate])
+
+  useEffect(() => {
+    if (!getToken()) navigate('/login')
+  }, [navigate])
 
   useEffect(() => {
     if (isFilesPage || !getToken()) return undefined
@@ -106,71 +107,87 @@ useEffect(()=>{
 
   return (
     <div className="hub-app">
-      <aside className="hub-sidebar">
-        <div className="hub-brand">
-          <span className="hub-brand-icon"><Icon name="grid" size={20} /></span>
-          <span>My Hub</span>
-        </div>
+      <div className="hub-shell">
+        <header className="hub-topbar">
+          <Link className="hub-brand" to="/">
+            <span className="hub-brand-icon"><Icon name="grid" size={20} /></span>
+            <span>My Hub</span>
+          </Link>
 
-        <nav className="hub-nav" aria-label="Main navigation">
-          {navigation.map((item) => (
-            <Link className="hub-nav-item" data-active={activePage === item.label} to={item.href} key={item.label}>
-              <span className="hub-nav-icon"><Icon name={item.icon} size={19} /></span>
-              <span>{item.label}</span>
+          <div className="hub-topbar-tools">
+            <Link aria-label="Settings" className="topbar-icon" title="Settings" to="/settings">
+              <Icon name="settings" size={19} />
             </Link>
-          ))}
-        </nav>
-
-        <div className="hub-sidebar-bottom">
-          <StorageMeter
-            error={storageError}
-            loading={!storageUsage && !storageError}
-            title="Storage"
-            usage={storageUsage}
-          />
-          <div className="profile-control" ref={profileRef}>
-            <button
-              aria-controls="profile-menu"
-              aria-expanded={profileOpen}
-              aria-label={`Open profile menu for ${profile.name}`}
-              className="profile-trigger"
-              onClick={toggleProfile}
-              type="button"
-            >
-              <span className="profile-avatar">{getInitials(profile.name)}</span>
-              <span className="profile-trigger-copy">
-                <strong>{profile.name}</strong>
-                <small>{profile.email || 'Personal workspace'}</small>
-              </span>
-              <Icon className="profile-chevron" name="chevronDown" size={16} />
-            </button>
-            {profileOpen && (
-              <div aria-label="Profile options" className="profile-menu" id="profile-menu">
-                <div className="profile-menu-heading">
-                  <span className="profile-avatar">{getInitials(profile.name)}</span>
-                  <span>
-                    <strong>{profile.name}</strong>
-                    <small>{profile.email || 'Personal workspace'}</small>
-                  </span>
+            <div className="profile-control" ref={profileRef}>
+              <button
+                aria-controls="profile-menu"
+                aria-expanded={profileOpen}
+                aria-label={`Open profile menu for ${profile.name}`}
+                className="profile-trigger"
+                onClick={toggleProfile}
+                type="button"
+              >
+                <span className="profile-avatar">{getInitials(profile.name)}</span>
+                <span className="profile-trigger-copy">
+                  <strong>{profile.name}</strong>
+                  <small>{profile.email || 'Personal workspace'}</small>
+                </span>
+                <Icon className="profile-chevron" name="chevronDown" size={16} />
+              </button>
+              {profileOpen && (
+                <div aria-label="Profile options" className="profile-menu" id="profile-menu">
+                  <div className="profile-menu-heading">
+                    <span className="profile-avatar">{getInitials(profile.name)}</span>
+                    <span>
+                      <strong>{profile.name}</strong>
+                      <small>{profile.email || 'Personal workspace'}</small>
+                    </span>
+                  </div>
+                  <Link
+                    className="profile-menu-item"
+                    onClick={() => setProfileOpen(false)}
+                    to="/settings"
+                  >
+                    <Icon name="settings" size={17} />
+                    <span>Settings</span>
+                  </Link>
+                  <button className="profile-menu-item profile-menu-logout" onClick={handleLogout} type="button">
+                    <Icon name="logout" size={17} />
+                    <span>Log out</span>
+                  </button>
                 </div>
-                <Link
-                  className="profile-menu-item"
-                  onClick={() => setProfileOpen(false)}
-                  to="/settings"
-                >
-                  <Icon name="settings" size={17} />
-                  <span>Settings</span>
-                </Link>
-                <button className="profile-menu-item profile-menu-logout" onClick={handleLogout} type="button">
-                  <Icon name="logout" size={17} />
-                  <span>Log out</span>
-                </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
-        </div>
-      </aside>
-      <main className="hub-main">{children}</main>
+        </header>
+
+        <aside className="hub-sidebar">
+          <Link className="hub-upload" to="/files">
+            <Icon name="upload" size={17} />
+            <span>Upload files</span>
+          </Link>
+
+          <nav className="hub-nav" aria-label="Main navigation">
+            {navigation.map((item) => (
+              <Link className="hub-nav-item" data-active={activePage === item.label} to={item.href} key={item.label}>
+                <span className="hub-nav-icon"><Icon name={item.icon} size={19} /></span>
+                <span>{item.label}</span>
+              </Link>
+            ))}
+          </nav>
+
+          <div className="hub-sidebar-bottom">
+            <StorageMeter
+              error={storageError}
+              loading={!storageUsage && !storageError}
+              title="Storage details"
+              usage={storageUsage}
+            />
+          </div>
+        </aside>
+
+        <main className="hub-main">{children}</main>
+      </div>
     </div>
   )
 }

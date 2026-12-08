@@ -4,7 +4,7 @@ import Icon from '../components/Icon.jsx'
 import '../css/shared.css'
 import '../css/auth.css'
 import { api, setToken } from '../lib/api.js'
-import { clearToken, getToken } from '../lib/api.js'
+
 
 export default function AuthPage({ mode }) {
   const isSignup = mode === 'signup'
