@@ -1,14 +1,19 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import ActionButton from '../components/ActionButton.jsx'
 import AppShell from '../components/AppShell.jsx'
 import Icon from '../components/Icon.jsx'
 import PageHeader from '../components/PageHeader.jsx'
-import useLocalStorageState from '../hooks/useLocalStorageState.js'
+import { api } from '../lib/api.js'
+import {
+  decryptItem, deriveKey, encryptItem, makeCheck, newSalt, verifyKey,
+} from '../lib/vaultCrypto.js'
 import '../css/shared.css'
 import '../css/passwords.css'
 
 const categoryNames = ['School', 'Social', 'Money', 'Other']
 const emptyDraft = { name: '', account: '', category: 'Other', password: '' }
+const MIN_MASTER_LENGTH = 10
+const IDLE_MINUTES = 5
 
 function PasswordRow({ item, visible, onToggle, onCopy, onEdit, onDelete }) {
   return (
@@ -25,7 +30,7 @@ function PasswordRow({ item, visible, onToggle, onCopy, onEdit, onDelete }) {
         </ActionButton>
         <ActionButton onClick={() => onCopy(item.password)}>Copy</ActionButton>
         <ActionButton onClick={() => onEdit(item)}>Edit</ActionButton>
-        <ActionButton ariaLabel={`Delete ${item.name}`} onClick={() => onDelete(item.id)}>
+        <ActionButton ariaLabel={`Delete ${item.name}`} onClick={() => onDelete(item)}>
           <Icon name="trash" size={15} />
         </ActionButton>
       </div>
@@ -34,7 +39,19 @@ function PasswordRow({ item, visible, onToggle, onCopy, onEdit, onDelete }) {
 }
 
 export default function PasswordsPage() {
-  const [passwords, setPasswords, storageError] = useLocalStorageState('my-hub.passwords')
+  // 'loading' -> 'setup' (first time) or 'locked' -> 'unlocked'
+  const [status, setStatus] = useState('loading')
+  const [settings, setSettings] = useState(null)   // salt + check value from the server
+  const [key, setKey] = useState(null)             // the AES key. Memory only. Gone on refresh.
+  const [passwords, setPasswords] = useState([])   // decrypted logins, memory only
+  const [loadError, setLoadError] = useState('')
+
+  const [masterPassword, setMasterPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [understood, setUnderstood] = useState(false)
+  const [lockError, setLockError] = useState('')
+  const [working, setWorking] = useState(false)
+
   const [category, setCategory] = useState('All')
   const [search, setSearch] = useState('')
   const [visiblePasswords, setVisiblePasswords] = useState({})
@@ -43,6 +60,7 @@ export default function PasswordsPage() {
   const [showForm, setShowForm] = useState(false)
   const [formError, setFormError] = useState('')
   const [actionMessage, setActionMessage] = useState('')
+
   const categories = [
     { name: 'All', label: `All ${passwords.length}` },
     ...categoryNames.map((name) => ({
@@ -55,6 +73,126 @@ export default function PasswordsPage() {
     const matchesSearch = `${item.name} ${item.account}`.toLowerCase().includes(search.toLowerCase())
     return matchesCategory && matchesSearch
   })
+
+  async function loadSettings() {
+    try {
+      const response = await api('/vault/settings')
+      setSettings(response.data)
+      setStatus(response.data ? 'locked' : 'setup')
+    } catch (error) {
+      setLoadError(error.message)
+    }
+  }
+
+  useEffect(() => {
+    loadSettings()
+  }, [])
+
+  // Forget everything that was decrypted
+  function lockVault() {
+    setKey(null)
+    setPasswords([])
+    setVisiblePasswords({})
+    setShowForm(false)
+    setDraft(emptyDraft)
+    setMasterPassword('')
+    setConfirmPassword('')
+    setActionMessage('')
+    setStatus('locked')
+  }
+
+  // Lock by itself after a few minutes with no clicks or key presses
+  useEffect(() => {
+    if (status !== 'unlocked') return undefined
+
+    let timer
+    function restartTimer() {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(lockVault, IDLE_MINUTES * 60 * 1000)
+    }
+
+    restartTimer()
+    window.addEventListener('pointerdown', restartTimer)
+    window.addEventListener('keydown', restartTimer)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('pointerdown', restartTimer)
+      window.removeEventListener('keydown', restartTimer)
+    }
+  }, [status])
+
+  async function loadItems(vaultKey) {
+    const response = await api('/vault/items')
+    const opened = []
+    let failed = 0
+    for (const row of response.data) {
+      try {
+        const item = await decryptItem(vaultKey, row)
+        opened.push({ ...item, id: row.id })
+      } catch {
+        failed += 1
+      }
+    }
+    setPasswords(opened)
+    if (failed > 0) setActionMessage(`${failed} saved login(s) could not be opened.`)
+  }
+
+  async function createVault(event) {
+    event.preventDefault()
+    setLockError('')
+    if (masterPassword.length < MIN_MASTER_LENGTH) {
+      setLockError(`Use at least ${MIN_MASTER_LENGTH} characters.`)
+      return
+    }
+    if (masterPassword !== confirmPassword) {
+      setLockError('The two passwords do not match.')
+      return
+    }
+    if (!understood) {
+      setLockError('Please tick the box to confirm you understand.')
+      return
+    }
+
+    setWorking(true)
+    try {
+      const salt = newSalt()
+      const vaultKey = await deriveKey(masterPassword, salt)
+      const check = await makeCheck(vaultKey)
+      const response = await api('/vault/settings', { method: 'POST', body: { salt, ...check } })
+      setSettings(response.data)
+      setKey(vaultKey)
+      setPasswords([])
+      setMasterPassword('')
+      setConfirmPassword('')
+      setStatus('unlocked')
+    } catch (error) {
+      setLockError(error.message)
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  async function unlockVault(event) {
+    event.preventDefault()
+    setLockError('')
+    setWorking(true)
+    try {
+      const vaultKey = await deriveKey(masterPassword, settings.salt)
+      const correct = await verifyKey(vaultKey, settings.check_iv, settings.check_data)
+      if (!correct) {
+        setLockError('Wrong master password.')
+        return
+      }
+      await loadItems(vaultKey)
+      setKey(vaultKey)
+      setMasterPassword('')
+      setStatus('unlocked')
+    } catch (error) {
+      setLockError(error.message)
+    } finally {
+      setWorking(false)
+    }
+  }
 
   function startNewLogin() {
     setDraft(emptyDraft)
@@ -72,12 +210,12 @@ export default function PasswordsPage() {
     setShowForm(true)
   }
 
-  function saveLogin(event) {
+  async function saveLogin(event) {
     event.preventDefault()
     const login = {
-      ...draft,
       name: draft.name.trim(),
       account: draft.account.trim(),
+      category: draft.category,
       password: draft.password.trim(),
     }
 
@@ -86,32 +224,42 @@ export default function PasswordsPage() {
       return
     }
 
-    if (editingId === null) {
-      setPasswords((currentPasswords) => [{ ...login, id: Date.now() }, ...currentPasswords])
-    } else {
-      setPasswords((currentPasswords) => currentPasswords.map((item) => (
-        item.id === editingId ? { ...item, ...login } : item
-      )))
+    try {
+      setFormError('')
+      const scrambled = await encryptItem(key, login)   // encrypted here, in the browser
+      if (editingId === null) {
+        const row = await api('/vault/items', { method: 'POST', body: scrambled })
+        setPasswords((current) => [{ ...login, id: row.id }, ...current])
+      } else {
+        await api(`/vault/items/${editingId}`, { method: 'PUT', body: scrambled })
+        setPasswords((current) => current.map((item) => (
+          item.id === editingId ? { ...login, id: editingId } : item
+        )))
+      }
+      setShowForm(false)
+    } catch (error) {
+      setFormError(error.message)
     }
-
-    setShowForm(false)
-    setFormError('')
   }
 
-  function deleteLogin(id) {
-    setPasswords((currentPasswords) => currentPasswords.filter((item) => item.id !== id))
-    setVisiblePasswords((currentVisibility) => {
-      const nextVisibility = { ...currentVisibility }
-      delete nextVisibility[id]
-      return nextVisibility
-    })
+  async function deleteLogin(item) {
+    if (!window.confirm(`Delete the login "${item.name}"?`)) return
+    try {
+      setActionMessage('')
+      await api(`/vault/items/${item.id}`, { method: 'DELETE' })
+      setPasswords((current) => current.filter((entry) => entry.id !== item.id))
+      setVisiblePasswords((current) => {
+        const next = { ...current }
+        delete next[item.id]
+        return next
+      })
+    } catch (error) {
+      setActionMessage(error.message)
+    }
   }
 
   function togglePassword(id) {
-    setVisiblePasswords((currentVisibility) => ({
-      ...currentVisibility,
-      [id]: !currentVisibility[id],
-    }))
+    setVisiblePasswords((current) => ({ ...current, [id]: !current[id] }))
   }
 
   async function copyPassword(password) {
@@ -123,80 +271,147 @@ export default function PasswordsPage() {
     }
   }
 
+  const unlocked = status === 'unlocked'
+  let subtitle = 'Encrypted in your browser'
+  if (unlocked) subtitle = `${passwords.length} saved ${passwords.length === 1 ? 'login' : 'logins'}`
+
   return (
     <AppShell activePage="Passwords">
       <div className="passwords-content">
         <PageHeader
           title="Passwords"
-          subtitle={`${passwords.length} saved ${passwords.length === 1 ? 'login' : 'logins'}`}
+          subtitle={subtitle}
           searchPlaceholder="Search logins"
           searchValue={search}
           onSearch={(event) => setSearch(event.currentTarget.value)}
-          action={<ActionButton onClick={startNewLogin} variant="primary">Add login</ActionButton>}
+          action={unlocked && (
+            <>
+              <ActionButton onClick={lockVault}>
+                <Icon name="lock" size={15} />&nbsp;Lock
+              </ActionButton>
+              <ActionButton onClick={startNewLogin} variant="primary">Add login</ActionButton>
+            </>
+          )}
         />
 
-        <div className="password-notice">
-          <Icon name="shield" size={19} />
-          <span>Logins are saved in this browser’s local storage and are not encrypted. Do not use this vault for sensitive passwords.</span>
-        </div>
-        {(storageError || actionMessage) && <p className="password-message" role="status">{storageError || actionMessage}</p>}
+        {loadError && <p className="password-message" role="alert">{loadError}</p>}
 
-        {showForm && (
-          <form className="password-form" onSubmit={saveLogin}>
-            <label>
-              Name
-              <input autoComplete="off" onChange={(event) => setDraft({ ...draft, name: event.currentTarget.value })} required value={draft.name} />
-            </label>
-            <label>
-              Account
-              <input autoComplete="off" onChange={(event) => setDraft({ ...draft, account: event.currentTarget.value })} value={draft.account} />
-            </label>
-            <label>
-              Category
-              <select onChange={(event) => setDraft({ ...draft, category: event.currentTarget.value })} value={draft.category}>
-                {categoryNames.map((name) => <option key={name}>{name}</option>)}
-              </select>
-            </label>
-            <label>
-              Password
-              <input autoComplete="new-password" onChange={(event) => setDraft({ ...draft, password: event.currentTarget.value })} required type="password" value={draft.password} />
-            </label>
-            {formError && <p className="password-message" role="alert">{formError}</p>}
-            <div className="password-form-actions">
-              <ActionButton onClick={() => setShowForm(false)}>Cancel</ActionButton>
-              <ActionButton type="submit" variant="primary">{editingId === null ? 'Save login' : 'Update login'}</ActionButton>
-            </div>
-          </form>
+        {status === 'loading' && !loadError && <p className="passwords-empty">Loading your vault…</p>}
+
+        {(status === 'setup' || status === 'locked') && (
+          <section className="vault-lock">
+            <span className="vault-lock-icon"><Icon name="lock" size={26} /></span>
+            <h2>{status === 'setup' ? 'Create your master password' : 'Your vault is locked'}</h2>
+            <p>
+              {status === 'setup'
+                ? 'This password locks everything in your vault. It stays in your browser, so the server and the database only ever store scrambled data.'
+                : 'Enter your master password to unlock your logins.'}
+            </p>
+
+            <form onSubmit={status === 'setup' ? createVault : unlockVault}>
+              <label>
+                Master password
+                <input
+                  autoComplete={status === 'setup' ? 'new-password' : 'current-password'}
+                  autoFocus
+                  onChange={(event) => setMasterPassword(event.currentTarget.value)}
+                  required
+                  type="password"
+                  value={masterPassword}
+                />
+              </label>
+              {status === 'setup' && (
+                <>
+                  <label>
+                    Confirm master password
+                    <input
+                      autoComplete="new-password"
+                      onChange={(event) => setConfirmPassword(event.currentTarget.value)}
+                      required
+                      type="password"
+                      value={confirmPassword}
+                    />
+                  </label>
+                  <label className="vault-check">
+                    <input checked={understood} onChange={(event) => setUnderstood(event.currentTarget.checked)} type="checkbox" />
+                    <span>I understand that if I forget this password, nobody can recover my vault.</span>
+                  </label>
+                </>
+              )}
+              {lockError && <p className="password-message" role="alert">{lockError}</p>}
+              <ActionButton type="submit" variant="primary">
+                {working ? 'Working…' : status === 'setup' ? 'Create vault' : 'Unlock'}
+              </ActionButton>
+            </form>
+          </section>
         )}
 
-        <div className="password-categories">
-          {categories.map((item) => (
-            <button
-              aria-pressed={category === item.name}
-              className={`category-chip${category === item.name ? ' is-selected' : ''}`}
-              key={item.name}
-              onClick={() => setCategory(item.name)}
-              type="button"
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        {unlocked && (
+          <>
+            <div className="password-notice">
+              <Icon name="shield" size={19} />
+              <span>Your logins are encrypted in this browser before they are saved. The vault locks again after {IDLE_MINUTES} minutes of no activity.</span>
+            </div>
+            {actionMessage && <p className="password-message" role="status">{actionMessage}</p>}
 
-        <section className="password-list">
-          {visibleItems.map((item) => (
-            <PasswordRow
-              item={item}
-              key={item.id}
-              onCopy={copyPassword}
-              onDelete={deleteLogin}
-              onEdit={startEditing}
-              onToggle={togglePassword}
-              visible={Boolean(visiblePasswords[item.id])}
-            />
-          ))}
-          {visibleItems.length === 0 && <p className="passwords-empty">{search ? 'No logins match your search.' : 'No saved logins yet. Add one to get started.'}</p>}
-        </section>
+            {showForm && (
+              <form className="password-form" onSubmit={saveLogin}>
+                <label>
+                  Name
+                  <input autoComplete="off" onChange={(event) => setDraft({ ...draft, name: event.currentTarget.value })} required value={draft.name} />
+                </label>
+                <label>
+                  Account
+                  <input autoComplete="off" onChange={(event) => setDraft({ ...draft, account: event.currentTarget.value })} value={draft.account} />
+                </label>
+                <label>
+                  Category
+                  <select onChange={(event) => setDraft({ ...draft, category: event.currentTarget.value })} value={draft.category}>
+                    {categoryNames.map((name) => <option key={name}>{name}</option>)}
+                  </select>
+                </label>
+                <label>
+                  Password
+                  <input autoComplete="new-password" onChange={(event) => setDraft({ ...draft, password: event.currentTarget.value })} required type="password" value={draft.password} />
+                </label>
+                {formError && <p className="password-message" role="alert">{formError}</p>}
+                <div className="password-form-actions">
+                  <ActionButton onClick={() => setShowForm(false)}>Cancel</ActionButton>
+                  <ActionButton type="submit" variant="primary">{editingId === null ? 'Save login' : 'Update login'}</ActionButton>
+                </div>
+              </form>
+            )}
+
+            <div className="password-categories">
+              {categories.map((item) => (
+                <button
+                  aria-pressed={category === item.name}
+                  className={`category-chip${category === item.name ? ' is-selected' : ''}`}
+                  key={item.name}
+                  onClick={() => setCategory(item.name)}
+                  type="button"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <section className="password-list">
+              {visibleItems.map((item) => (
+                <PasswordRow
+                  item={item}
+                  key={item.id}
+                  onCopy={copyPassword}
+                  onDelete={deleteLogin}
+                  onEdit={startEditing}
+                  onToggle={togglePassword}
+                  visible={Boolean(visiblePasswords[item.id])}
+                />
+              ))}
+              {visibleItems.length === 0 && <p className="passwords-empty">{search ? 'No logins match your search.' : 'No saved logins yet. Add one to get started.'}</p>}
+            </section>
+          </>
+        )}
       </div>
     </AppShell>
   )

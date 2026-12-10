@@ -6,7 +6,6 @@ import Icon from '../components/Icon.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import SectionCard from '../components/SectionCard.jsx'
 import { api } from '../lib/api.js'
-import useLocalStorageState from '../hooks/useLocalStorageState.js'
 import '../css/shared.css'
 import '../css/overview.css'
 
@@ -44,22 +43,23 @@ export default function OverviewPage() {
   const [folders, setFolders] = useState([])
   const [files, setFiles] = useState([])
   const [loadError, setLoadError] = useState('')
-  // Passwords stay in the browser until step 14 (the encrypted vault)
-  const [passwords, , passwordsError] = useLocalStorageState('my-hub.passwords')
+  const [passwordCount, setPasswordCount] = useState(0)   // names are encrypted, so only a number is shown
   const [search, setSearch] = useState('')
 
   async function loadOverview() {
     try {
-      const [taskData, noteData, folderData, fileData] = await Promise.all([
+      const [taskData, noteData, folderData, fileData, vaultData] = await Promise.all([
         api('/todos'),
         api('/notes'),
         api('/folders'),
         api('/files'),
+        api('/vault/count'),
       ])
       setTasks(taskData.data)
       setNotes(noteData.data)
       setFolders(folderData.data)
       setFiles(fileData.data)
+      setPasswordCount(vaultData.data.count)
       setLoadError('')
     } catch (error) {
       setLoadError(error.message)
@@ -78,10 +78,9 @@ export default function OverviewPage() {
     .slice(0, 4)
   const visibleNotes = notes.filter((note) => matching(`${note.title} ${note.content}`)).slice(0, 3)
   const visibleFolders = folders.filter((folder) => matching(folder.name)).slice(0, 6)
-  const visibleLogins = passwords.filter((login) => matching(`${login.name} ${login.account}`)).slice(0, 4)
   const summary = [
     { icon: 'checkSquare', value: openTasks.length, label: 'Open tasks', href: '/todo' },
-    { icon: 'lock', value: passwords.length, label: 'Saved logins', href: '/passwords' },
+    { icon: 'lock', value: passwordCount, label: 'Saved logins', href: '/passwords' },
     { icon: 'folder', value: files.length, label: 'Files stored', href: '/files' },
     { icon: 'fileText', value: notes.length, label: 'Notes', href: '/notes' },
   ]
@@ -91,7 +90,7 @@ export default function OverviewPage() {
     day: 'numeric',
     year: 'numeric',
   }))
-  const storageError = loadError || passwordsError
+  const storageError = loadError
   return (
     <AppShell activePage="Overview">
       <div className="overview-content">
@@ -184,21 +183,13 @@ export default function OverviewPage() {
 
           <SectionCard title="Password vault" action={<ActionButton href="/passwords" variant="primary">Add login</ActionButton>} className="overview-passwords">
             <div className="overview-login-list">
-              {visibleLogins.map((login) => (
-                <Link className="overview-item-link" key={login.id} to="/passwords">
-                  <div className="overview-login">
-                    <span className="login-letter">{login.name.charAt(0).toUpperCase()}</span>
-                    <span><strong>{login.name}</strong><small>••••••••••••</small></span>
-                  </div>
-                </Link>
-              ))}
-              {visibleLogins.length === 0 && (
-                <OverviewEmpty
-                  description={search ? 'Try another search to find a saved login.' : 'Add a login to keep it ready when you need it.'}
-                  icon="lock"
-                  title={search ? 'No matching logins' : 'Your vault is ready'}
-                />
-              )}
+              <OverviewEmpty
+                description={passwordCount > 0
+                  ? 'Your logins are encrypted. Open Passwords and enter your master password to see them.'
+                  : 'Add a login to keep it ready when you need it.'}
+                icon="lock"
+                title={passwordCount > 0 ? `${passwordCount} ${passwordCount === 1 ? 'login is' : 'logins are'} locked in your vault` : 'Your vault is ready'}
+              />
             </div>
           </SectionCard>
         </div>
