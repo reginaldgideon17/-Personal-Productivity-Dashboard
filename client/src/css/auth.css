@@ -144,3 +144,15 @@
   .auth-promo { padding: 27px 23px; }
   .auth-promo h2 { font-size: 30px; }
 }
+
+/* ---- Forgot password ---- */
+.auth-card-single { width: min(100%, 460px); min-height: auto; grid-template-columns: 1fr; }
+.auth-card-single .auth-form-panel { padding: 40px clamp(24px, 7vw, 48px); }
+.auth-options { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.auth-forgot { color: var(--blue); font-size: 11px; font-weight: 700; text-decoration: none; }
+.auth-forgot:hover { text-decoration: underline; }
+.auth-link-button { padding: 0; border: 0; background: none; color: var(--blue); cursor: pointer; font: inherit; font-weight: 700; }
+.auth-link-button:hover { text-decoration: underline; }
+.auth-submit:disabled { opacity: .7; cursor: wait; }
+.auth-submit-link { display: flex; align-items: center; justify-content: center; margin-top: 22px; text-decoration: none; }
+@media (max-width: 420px) { .auth-card-single { min-height: 100vh; } }

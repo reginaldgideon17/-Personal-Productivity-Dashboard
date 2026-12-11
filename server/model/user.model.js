@@ -16,3 +16,10 @@ export async function createUser(name,email,passwordHash) {
     return results.rows[0]
     
 }
+
+export async function updatePassword(user_id, passwordHash) {
+    await pool.query(
+        `UPDATE users SET password_hash = $1 WHERE id = $2`,
+        [passwordHash, user_id]
+    )
+}

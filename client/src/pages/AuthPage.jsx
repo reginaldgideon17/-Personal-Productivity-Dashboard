@@ -126,10 +126,13 @@ export default function AuthPage({ mode }) {
             )}
 
             {!isSignup && (
-              <label className="auth-remember">
-                <input name="remember" type="checkbox" />
-                <span>Remember me</span>
-              </label>
+              <div className="auth-options">
+                <label className="auth-remember">
+                  <input name="remember" type="checkbox" />
+                  <span>Remember me</span>
+                </label>
+                <Link className="auth-forgot" to="/forgot-password">Forgot password?</Link>
+              </div>
             )}
 
             <button className="auth-submit" type="submit">
