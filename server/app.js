@@ -6,9 +6,14 @@ import { errorHandler, notFound } from './middleware/errorHanderl.js'
 const app = express()
 app.use(express.json())
 app.use(logger)
-const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173,http://localhost:5174,https://personal-productivity-dashboard-ten.vercel.app')
-  .split(',')
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://localhost:5174',
+  'https://personal-productivity-dashboard-ten.vercel.app',
+  ...(process.env.FRONTEND_URL || '').split(','),
+]
   .map((u) => u.trim().replace(/\/+$/, ''))
+  .filter(Boolean)
 
 app.use(
   cors({
