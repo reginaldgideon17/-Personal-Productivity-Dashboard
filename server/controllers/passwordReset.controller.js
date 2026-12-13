@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt'
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import { sendEmail } from '../config/mailer.js'
+import { resetEmail } from '../config/emailTemplates.js'
 import {
     CODE_MINUTES, addAttempt, deleteReset, findActiveReset, saveResetCode, sentRecently
 } from '../model/passwordReset.model.js'
@@ -37,12 +38,8 @@ export async function forgotPassword(req, res) {
         const code = String(randomInt(0, 1000000)).padStart(6, '0')
         await saveResetCode(user.id, hashCode(user.id, code))
 
-        await sendEmail({
-            to: user.email,
-            subject: 'Your My Hub password reset code',
-            text: `Hi ${user.name},\n\nYour My Hub password reset code is ${code}.\nIt works for ${CODE_MINUTES} minutes.\n\nIf you did not ask for this, ignore this email. Your password has not changed.`,
-            html: `<p>Hi ${escapeHtml(user.name)},</p><p>Your My Hub password reset code is:</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p><p>It works for ${CODE_MINUTES} minutes.</p><p>If you did not ask for this, ignore this email. Your password has not changed.</p>`,
-        })
+        const mail = resetEmail({ name: user.name, code, minutes: CODE_MINUTES })
+        await sendEmail({ to: user.email, ...mail })
         return res.json(generic)
     } catch (error) {
         console.log(error)
@@ -93,10 +90,4 @@ export async function resetPassword(req, res) {
         console.log(error)
         return res.status(500).json({ error: 'Failed to reset password' })
     }
-}
-
-function escapeHtml(text) {
-    return String(text).replace(/[&<>"']/g, (char) => (
-        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]
-    ))
 }
