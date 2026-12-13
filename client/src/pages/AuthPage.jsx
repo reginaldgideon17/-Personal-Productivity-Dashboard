@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
+import PasswordInput from '../components/PasswordInput.jsx'
 import '../css/shared.css'
 import '../css/auth.css'
 import { api, setToken } from '../lib/api.js'
@@ -98,7 +99,7 @@ export default function AuthPage({ mode }) {
             </label>
             <label className="auth-field">
               <span>Password</span>
-              <input
+              <PasswordInput
                 autoComplete={isSignup ? 'new-password' : 'current-password'}
                 minLength={isSignup ? 8 : undefined}
                 name="password"
@@ -107,20 +108,18 @@ export default function AuthPage({ mode }) {
                 }}
                 placeholder={isSignup ? 'At least 8 characters' : 'Enter your password'}
                 required
-                type="password"
               />
             </label>
             {isSignup && (
               <label className="auth-field">
                 <span>Confirm password</span>
-                <input
+                <PasswordInput
                   autoComplete="new-password"
                   minLength={8}
                   name="confirmPassword"
                   onChange={(event) => updatePasswordMatch(event.currentTarget.form)}
                   placeholder="Re-enter your password"
                   required
-                  type="password"
                 />
               </label>
             )}

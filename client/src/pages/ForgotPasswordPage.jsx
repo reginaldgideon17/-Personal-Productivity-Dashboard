@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
+import PasswordInput from '../components/PasswordInput.jsx'
 import '../css/shared.css'
 import '../css/auth.css'
 import { api } from '../lib/api.js'
@@ -126,25 +127,23 @@ export default function ForgotPasswordPage() {
                 </label>
                 <label className="auth-field">
                   <span>New password</span>
-                  <input
+                  <PasswordInput
                     autoComplete="new-password"
                     minLength={8}
                     onChange={(event) => setNewPassword(event.currentTarget.value)}
                     placeholder="At least 8 characters"
                     required
-                    type="password"
                     value={newPassword}
                   />
                 </label>
                 <label className="auth-field">
                   <span>Confirm new password</span>
-                  <input
+                  <PasswordInput
                     autoComplete="new-password"
                     minLength={8}
                     onChange={(event) => setConfirmPassword(event.currentTarget.value)}
                     placeholder="Re-enter your new password"
                     required
-                    type="password"
                     value={confirmPassword}
                   />
                 </label>

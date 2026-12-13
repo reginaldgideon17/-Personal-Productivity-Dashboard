@@ -252,3 +252,11 @@ a.action-button { text-decoration: none; }
   .search-field { min-width: 160px; }
   .hub-nav-item { font-size: 9px; }
 }
+/* ---- Show / hide password button ---- */
+.password-input { position: relative; display: block; width: 100%; }
+.password-input input { width: 100%; padding-right: 44px; }
+.password-toggle { position: absolute; top: 50%; right: 6px; display: grid; width: 34px; height: 34px; place-items: center; border: 0; border-radius: 50%; background: transparent; color: #7a8497; cursor: pointer; transform: translateY(-50%); }
+.password-toggle:hover { background: var(--blue-light); color: var(--blue); }
+.password-toggle:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.vault-lock .password-input input { min-height: 42px; padding: 0 44px 0 14px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; }
+.vault-lock .password-input input:focus { border-color: var(--blue); outline: 0; box-shadow: 0 0 0 3px var(--blue-light); }

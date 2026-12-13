@@ -3,6 +3,7 @@ import ActionButton from '../components/ActionButton.jsx'
 import AppShell from '../components/AppShell.jsx'
 import Icon from '../components/Icon.jsx'
 import PageHeader from '../components/PageHeader.jsx'
+import PasswordInput from '../components/PasswordInput.jsx'
 import { api } from '../lib/api.js'
 import {
   decryptItem, deriveKey, encryptItem, makeCheck, newSalt, verifyKey,
@@ -311,12 +312,11 @@ export default function PasswordsPage() {
             <form onSubmit={status === 'setup' ? createVault : unlockVault}>
               <label>
                 Master password
-                <input
+                <PasswordInput
                   autoComplete={status === 'setup' ? 'new-password' : 'current-password'}
                   autoFocus
                   onChange={(event) => setMasterPassword(event.currentTarget.value)}
                   required
-                  type="password"
                   value={masterPassword}
                 />
               </label>
@@ -324,11 +324,10 @@ export default function PasswordsPage() {
                 <>
                   <label>
                     Confirm master password
-                    <input
+                    <PasswordInput
                       autoComplete="new-password"
                       onChange={(event) => setConfirmPassword(event.currentTarget.value)}
                       required
-                      type="password"
                       value={confirmPassword}
                     />
                   </label>
@@ -372,7 +371,7 @@ export default function PasswordsPage() {
                 </label>
                 <label>
                   Password
-                  <input autoComplete="new-password" onChange={(event) => setDraft({ ...draft, password: event.currentTarget.value })} required type="password" value={draft.password} />
+                  <PasswordInput autoComplete="new-password" onChange={(event) => setDraft({ ...draft, password: event.currentTarget.value })} required value={draft.password} />
                 </label>
                 {formError && <p className="password-message" role="alert">{formError}</p>}
                 <div className="password-form-actions">
