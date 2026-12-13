@@ -1,4 +1,4 @@
-// Pretty HTML email for the password reset code.
+// Pretty HTML emails that carry a 6-digit code.
 // Emails only support old-style HTML, so this uses tables and inline styles
 // (no external CSS, no images) which look right in Gmail, Outlook and phones.
 
@@ -14,15 +14,15 @@ function escapeHtml(value) {
         .replace(/"/g, '&quot;')
 }
 
-export function resetEmail({ name, code, minutes }) {
+// One layout, used by every code email
+function codeEmail({ name, code, minutes, subject, heading, intro, textIntro, ignoreNote }) {
     const safeName = escapeHtml(name)
-    const subject = `${code} is your My Hub password reset code`
 
     const text =
         `Hi ${name},\n\n` +
-        `Your My Hub password reset code is ${code}.\n` +
+        `${textIntro} ${code}.\n` +
         `It works for ${minutes} minutes.\n\n` +
-        `If you did not ask for this, ignore this email. Your password has not changed.\n\n` +
+        `${ignoreNote}\n\n` +
         `Never share this code with anyone. My Hub will never ask you for it.\n\n` +
         `- My Hub`
 
@@ -49,8 +49,8 @@ export function resetEmail({ name, code, minutes }) {
     </td></tr>
 
     <tr><td style="padding:34px 32px 8px 32px;">
-      <h1 style="margin:0 0 10px 0;font-size:22px;line-height:1.3;color:${DARK};">Reset your password</h1>
-      <p style="margin:0;font-size:15px;line-height:1.6;color:${MUTED};">Hi ${safeName}, use this code to choose a new password for your My Hub account.</p>
+      <h1 style="margin:0 0 10px 0;font-size:22px;line-height:1.3;color:${DARK};">${escapeHtml(heading)}</h1>
+      <p style="margin:0;font-size:15px;line-height:1.6;color:${MUTED};">Hi ${safeName}, ${escapeHtml(intro)}</p>
     </td></tr>
 
     <tr><td align="center" style="padding:22px 32px;">
@@ -63,14 +63,14 @@ export function resetEmail({ name, code, minutes }) {
     <tr><td style="padding:0 32px 30px 32px;">
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>
         <td style="background:#fff7e6;border-radius:12px;padding:14px 16px;font-size:13px;line-height:1.55;color:#7a5a12;">
-          <strong>Never share this code.</strong> My Hub will never ask you for it. If you did not ask for this, ignore this email. Your password has not changed.
+          <strong>Never share this code.</strong> My Hub will never ask you for it. ${escapeHtml(ignoreNote)}
         </td>
       </tr></table>
     </td></tr>
 
     <tr><td style="border-top:1px solid #e6ecf8;padding:18px 32px;font-size:12px;line-height:1.5;color:#98a2b8;text-align:center;">
       Sent by My Hub &middot; your personal workspace<br>
-      You got this email because someone asked to reset the password for your account.
+      You got this email because someone used your address on My Hub.
     </td></tr>
 
   </table>
@@ -81,4 +81,26 @@ export function resetEmail({ name, code, minutes }) {
 </html>`
 
     return { subject, text, html }
+}
+
+export function resetEmail({ name, code, minutes }) {
+    return codeEmail({
+        name, code, minutes,
+        subject: `${code} is your My Hub password reset code`,
+        heading: 'Reset your password',
+        intro: 'use this code to choose a new password for your My Hub account.',
+        textIntro: 'Your My Hub password reset code is',
+        ignoreNote: 'If you did not ask for this, ignore this email. Your password has not changed.',
+    })
+}
+
+export function verifyEmail({ name, code, minutes }) {
+    return codeEmail({
+        name, code, minutes,
+        subject: `${code} is your My Hub verification code`,
+        heading: 'Verify your email',
+        intro: 'welcome to My Hub! Use this code to confirm your email and finish creating your account.',
+        textIntro: 'Your My Hub verification code is',
+        ignoreNote: 'If you did not try to sign up, ignore this email. No account will be created.',
+    })
 }

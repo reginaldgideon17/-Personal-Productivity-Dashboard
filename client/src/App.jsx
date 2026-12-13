@@ -7,6 +7,7 @@ import NotesPage from './pages/NotesPage.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import SettingsPage from './pages/SettingsPage.jsx'
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx'
+import SharingPage from './pages/SharingPage.jsx'
 import { useEffect } from 'react'
 export default function App() {
   useEffect(() => {
@@ -30,6 +31,7 @@ export default function App() {
       <Route path='/todo' element={<TodoPage/>}/>
       <Route path='/files' element={<FilesPage/>}/>
       <Route path='/notes' element={<NotesPage/>}/>
+      <Route path='/sharing' element={<SharingPage/>}/>
       <Route path='/settings' element={<SettingsPage/>}/>
       <Route path='*' element={<Navigate to='/' replace/>}/>
 

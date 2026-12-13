@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
 import PasswordInput from '../components/PasswordInput.jsx'
@@ -10,7 +10,24 @@ import { api, setToken } from '../lib/api.js'
 export default function AuthPage({ mode }) {
   const isSignup = mode === 'signup'
   const [message, setMessage] = useState('')
+  const [step, setStep] = useState('form')        // sign-up: 'form' then 'verify'
+  const [pendingEmail, setPendingEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [working, setWorking] = useState(false)
+  const [wait, setWait] = useState(0)              // seconds until "Send again" works
   const navigate = useNavigate()
+
+  useEffect(() => {
+    if (wait <= 0) return undefined
+    const timer = window.setTimeout(() => setWait((seconds) => seconds - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [wait])
+
+  function finishLogin(data) {
+    setToken(data.token)
+    window.localStorage.setItem('my-hub.session', JSON.stringify(data.user))
+    navigate('/')
+  }
 
   function updatePasswordMatch(form) {
     const password = form.elements.namedItem('password')
@@ -31,27 +48,57 @@ export default function AuthPage({ mode }) {
     const email = String(formData.get('email')).trim().toLowerCase()
     const password = String(formData.get('password'))
     
-    try{
+    setWorking(true)
+    try {
       setMessage('')
-     if(isSignup){
-       const name = String(formData.get('name')).trim()
-       await api('/auth/register',{
-        method:'POST', 
-        body:{name,email,password}})
+      if (isSignup) {
+        // Step 1: send the code. The account is only created after the code is right.
+        const name = String(formData.get('name')).trim()
+        await api('/auth/signup/start', { method: 'POST', body: { name, email, password } })
+        setPendingEmail(email)
+        setCode('')
+        setWait(60)
+        setStep('verify')
+        return
+      }
+      const data = await api('/auth/login', { method: 'POST', body: { email, password } })
+      finishLogin(data)
+    } catch (error) {
+      setMessage(error.message)
+    } finally {
+      setWorking(false)
+    }
+  }
 
-     }
-     const data = await api('/auth/login',{
-      method:'POST',
-      body:{email,password}
-     })
-     setToken(data.token)
- 
-     window.localStorage.setItem('my-hub.session', JSON.stringify(data.user))
-     navigate('/')
+  async function handleVerify(event) {
+    event.preventDefault()
+    setMessage('')
+    setWorking(true)
+    try {
+      const data = await api('/auth/signup/verify', { method: 'POST', body: { email: pendingEmail, code: code.trim() } })
+      finishLogin(data)
+    } catch (error) {
+      setMessage(error.message)
+    } finally {
+      setWorking(false)
+    }
+  }
 
-    }catch(error){
+  async function handleResend() {
+    setMessage('')
+    try {
+      await api('/auth/signup/resend', { method: 'POST', body: { email: pendingEmail } })
+      setWait(60)
+      setMessage('A new code is on its way.')
+    } catch (error) {
       setMessage(error.message)
     }
+  }
+
+  function startOver() {
+    setStep('form')
+    setCode('')
+    setMessage('')
   }
 
   return (
@@ -80,6 +127,47 @@ export default function AuthPage({ mode }) {
             <span>My Hub</span>
           </Link>
 
+          {isSignup && step === 'verify' ? (
+            <>
+              <div className="auth-heading">
+                <p className="auth-eyebrow">CHECK YOUR EMAIL</p>
+                <h1 id="auth-title">Verify your email</h1>
+                <p>We sent a 6-digit code to <strong>{pendingEmail}</strong>. It works for 10 minutes. Check your spam folder if you do not see it.</p>
+              </div>
+              <form className="auth-form" onSubmit={handleVerify}>
+                <label className="auth-field">
+                  <span>6-digit code</span>
+                  <input
+                    autoComplete="one-time-code"
+                    autoFocus
+                    inputMode="numeric"
+                    maxLength={6}
+                    onChange={(event) => setCode(event.currentTarget.value.replace(/\D/g, ''))}
+                    pattern="\d{6}"
+                    placeholder="123456"
+                    required
+                    value={code}
+                  />
+                </label>
+                <button className="auth-submit" disabled={working || code.length !== 6} type="submit">
+                  {working ? 'Checking…' : 'Verify and create account'}
+                  <span aria-hidden="true">→</span>
+                </button>
+                {message && <p className="auth-message" role="status">{message}</p>}
+              </form>
+              <p className="auth-switch">
+                Did not get it?{' '}
+                {wait > 0
+                  ? <span>Send again in {wait}s</span>
+                  : <button className="auth-link-button" onClick={handleResend} type="button">Send it again</button>}
+              </p>
+              <p className="auth-switch">
+                Wrong email?{' '}
+                <button className="auth-link-button" onClick={startOver} type="button">Go back</button>
+              </p>
+            </>
+          ) : (
+          <>
           <div className="auth-heading">
             <p className="auth-eyebrow">{isSignup ? 'GET STARTED' : 'WELCOME BACK'}</p>
             <h1 id="auth-title">{isSignup ? 'Create your account' : 'Sign in to your account'}</h1>
@@ -134,8 +222,8 @@ export default function AuthPage({ mode }) {
               </div>
             )}
 
-            <button className="auth-submit" type="submit">
-              {isSignup ? 'Create account' : 'Sign in'}
+            <button className="auth-submit" disabled={working} type="submit">
+              {working ? 'Please wait…' : isSignup ? 'Send verification code' : 'Sign in'}
               <span aria-hidden="true">→</span>
             </button>
             {message && <p className="auth-message" role="status">{message}</p>}
@@ -147,6 +235,8 @@ export default function AuthPage({ mode }) {
             <Link to={isSignup ? '/login' : '/signup'}>{isSignup ? 'Sign in' : 'Create an account'}</Link>
           </p>
           <Link className="auth-home-link" to="/">Continue to dashboard</Link>
+          </>
+          )}
         </div>
       </section>
     </main>

@@ -3,12 +3,14 @@ import StorageMeter from './StorageMeter.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, clearToken, getToken } from '../lib/api.js'
+import '../css/sharing.css'
 const navigation = [
   { label: 'Overview', icon: 'home', href: '/' },
   { label: 'Passwords', icon: 'lock', href: '/passwords' },
   { label: 'Files', icon: 'folder', href: '/files' },
   { label: 'To-do list', icon: 'checkSquare', href: '/todo' },
   { label: 'Notes', icon: 'fileText', href: '/notes' },
+  { label: 'Sharing', icon: 'users', href: '/sharing' },
 ]
 
 function getProfile() {
@@ -115,6 +117,9 @@ export default function AppShell({
           </Link>
 
           <div className="hub-topbar-tools">
+            <Link aria-label="Sharing" className="topbar-icon" title="Sharing" to="/sharing">
+              <Icon name="users" size={19} />
+            </Link>
             <Link aria-label="Settings" className="topbar-icon" title="Settings" to="/settings">
               <Icon name="settings" size={19} />
             </Link>
