@@ -90,7 +90,7 @@ export async function inviteMember(req, res) {
         if (!email) return res.status(400).json({ error: 'A valid email is required' })
 
         const team = await findTeam(id)
-        if (!team || team.owner_id !== req.userId) return res.status(404).json({ error: 'Team not found' })
+        if (!team || Number(team.owner_id) !== Number(req.userId)) return res.status(404).json({ error: 'Team not found' })
 
         const me = await getUserEmail(req.userId)
         if (email === me) return res.status(400).json({ error: 'You are already in your own team' })
@@ -115,7 +115,7 @@ export async function dropMember(req, res) {
         const team = await findTeam(id)
         if (!team) return res.status(404).json({ error: 'Team not found' })
         const me = await getUserEmail(req.userId)
-        if (team.owner_id !== req.userId && email !== me) {
+        if (Number(team.owner_id) !== Number(req.userId) && email !== me) {
             return res.status(404).json({ error: 'Team not found' })
         }
         const removed = await removeMember(id, email)
