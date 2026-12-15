@@ -1,8 +1,9 @@
+import { randomBytes } from 'node:crypto'
 import { BUCKET, supabase } from '../config/storage.js'
 import { findFile, folderBelongsToUser } from '../model/file.model.js'
 import {
     acceptInvite, addMember, canUseTeam, countMembers, countTeamsOwnedBy, createShare, createTeam,
-    declineInvite, deleteShare, deleteTeam, findSharedFile, findSharedFolder, findTeam, getUserEmail,
+    declineInvite, deleteShare, deleteTeam, findSharedFile, getGuestCode, setGuestCode, findSharedFolder, findTeam, getUserEmail,
     listFilesOfFolder, listSharedFiles, listSharedFolders, listSharesOf, listTeams, removeMember
 } from '../model/sharing.model.js'
 
@@ -141,6 +142,27 @@ export async function answerInvite(req, res, accept) {
 }
 export const accept = (req, res) => answerInvite(req, res, true)
 export const decline = (req, res) => answerInvite(req, res, false)
+
+// POST /api/sharing/teams/:id/guest   { enabled: true | false }   (owner only)
+// true  = guest access on (keeps the same link if it is already on)
+// false = off, the old link stops working
+export async function guestAccess(req, res) {
+    try {
+        const id = readId(req.params.id)
+        if (!id) return res.status(400).json({ error: 'Id is invalid' })
+        if (typeof req.body.enabled !== 'boolean') return res.status(400).json({ error: 'enabled must be true or false' })
+        const current = await getGuestCode(id, req.userId)
+        if (!current) return res.status(404).json({ error: 'Team not found' })
+        let code = null
+        if (req.body.enabled) {
+            code = current.guest_code || randomBytes(18).toString('base64url')
+        }
+        await setGuestCode(id, req.userId, code)
+        return res.json({ success: true, guest_code: code })
+    } catch (error) {
+        return fail(res, error, 'Failed to change guest access')
+    }
+}
 
 /* ================= shares ================= */
 

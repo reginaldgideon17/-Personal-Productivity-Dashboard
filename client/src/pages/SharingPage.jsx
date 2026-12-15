@@ -10,6 +10,7 @@ import formatSize from '../lib/formatSize.js'
 import '../css/shared.css'
 import '../css/files.css'
 import '../css/sharing.css'
+import '../css/guest.css'
 
 const SHARED_FILES = '/sharing/files'
 
@@ -168,6 +169,54 @@ function MemberRow({ member, canRemove, onRemove }) {
   )
 }
 
+function GuestAccess({ team, reload, setError }) {
+  const [copied, setCopied] = useState(false)
+  const link = team.guest_code ? `${window.location.origin}/guest/${team.guest_code}` : ''
+
+  async function setEnabled(enabled) {
+    if (!enabled && !window.confirm('Turn off guest access? The old link will stop working.')) return
+    try {
+      setError('')
+      await api(`/sharing/teams/${team.id}/guest`, { method: 'POST', body: { enabled } })
+      await reload()
+    } catch (error) {
+      setError(error.message)
+    }
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setError('Could not copy. Select the link and copy it by hand.')
+    }
+  }
+
+  return (
+    <div className="guest-access">
+      <div className="guest-access-head">
+        <strong>Guest access</strong>
+        {team.guest_code
+          ? <button className="text-button text-button-danger" onClick={() => setEnabled(false)} type="button">Turn off</button>
+          : <ActionButton onClick={() => setEnabled(true)}>Turn on</ActionButton>}
+      </div>
+      {team.guest_code ? (
+        <>
+          <p>Anyone with this link can read and download what this team shares, without an account. They cannot change anything.</p>
+          <div className="guest-link-row">
+            <input aria-label="Guest link" onFocus={(event) => event.currentTarget.select()} readOnly value={link} />
+            <ActionButton onClick={copy} variant="primary">{copied ? 'Copied' : 'Copy'}</ActionButton>
+          </div>
+        </>
+      ) : (
+        <p>Let people without an account open this team's shared folders with a private link.</p>
+      )}
+    </div>
+  )
+}
+
 function OwnedTeam({ team, reload, setError }) {
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
@@ -226,6 +275,7 @@ function OwnedTeam({ team, reload, setError }) {
         </li>
         {team.members.map((member) => <MemberRow canRemove key={member.email} member={member} onRemove={remove} />)}
       </ul>
+      <GuestAccess reload={reload} setError={setError} team={team} />
       <form className="team-invite" onSubmit={invite}>
         <input
           aria-label={`Invite someone to ${team.name}`}

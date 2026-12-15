@@ -8,7 +8,14 @@ import AuthPage from './pages/AuthPage.jsx'
 import SettingsPage from './pages/SettingsPage.jsx'
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx'
 import SharingPage from './pages/SharingPage.jsx'
+import GuestPage from './pages/GuestPage.jsx'
+import { getToken } from './lib/api.js'
 import { useEffect } from 'react'
+// Visitors who are not signed in land on the guest page first
+function Home() {
+  return getToken() ? <OverviewPage /> : <Navigate to="/guest" replace />
+}
+
 export default function App() {
   useEffect(() => {
     let theme = 'blue'
@@ -22,7 +29,9 @@ export default function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<OverviewPage/>}/>
+      <Route path="/" element={<Home/>}/>
+      <Route path="/guest" element={<GuestPage/>}/>
+      <Route path="/guest/:code" element={<GuestPage/>}/>
       <Route path="/login" element={<AuthPage mode="login" />}/>
       <Route path="/signup" element={<AuthPage mode="signup" />}/>
       <Route path="/forgot-password" element={<ForgotPasswordPage />}/>

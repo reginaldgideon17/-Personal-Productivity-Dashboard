@@ -40,6 +40,20 @@ export async function deleteTeam(id, owner_id) {
     return results.rows[0]
 }
 
+// Turns guest access on (a new private code) or off (NULL). Owner only.
+export async function setGuestCode(team_id, owner_id, code) {
+    const results = await pool.query(
+        `UPDATE teams SET guest_code = $3 WHERE id = $1 AND owner_id = $2 RETURNING guest_code`,
+        [team_id, owner_id, code]
+    )
+    return results.rows[0]
+}
+
+export async function getGuestCode(team_id, owner_id) {
+    const results = await pool.query(`SELECT guest_code FROM teams WHERE id = $1 AND owner_id = $2`, [team_id, owner_id])
+    return results.rows[0]
+}
+
 // Owner, or someone who accepted the invite
 export async function canUseTeam(team_id, user_id, email) {
     const results = await pool.query(
@@ -92,7 +106,7 @@ export async function declineInvite(team_id, email) {
 // Everything the Teams page needs in one go
 export async function listTeams(user_id, email) {
     const owned = (await pool.query(
-        `SELECT t.id::int AS id, t.name, t.created_at FROM teams t WHERE t.owner_id = $1 ORDER BY t.created_at DESC`,
+        `SELECT t.id::int AS id, t.name, t.created_at, t.guest_code FROM teams t WHERE t.owner_id = $1 ORDER BY t.created_at DESC`,
         [user_id]
     )).rows
 
