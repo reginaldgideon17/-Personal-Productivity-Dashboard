@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { randomInt } from 'node:crypto'
 import { BUCKET, supabase } from '../config/storage.js'
 import { findFile, folderBelongsToUser } from '../model/file.model.js'
 import {
@@ -6,6 +6,15 @@ import {
     declineInvite, deleteShare, deleteTeam, findSharedFile, getGuestCode, setGuestCode, findSharedFolder, findTeam, getUserEmail,
     listFilesOfFolder, listSharedFiles, listSharedFolders, listSharesOf, listTeams, removeMember
 } from '../model/sharing.model.js'
+
+// Letters and numbers that are hard to mix up (no 0/o, 1/l/i)
+const CODE_LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789'
+
+function newGuestCode() {
+    let code = ''
+    for (let i = 0; i < 9; i += 1) code += CODE_LETTERS[randomInt(CODE_LETTERS.length)]
+    return code
+}
 
 const MAX_TEAMS_PER_USER = 20
 const MAX_MEMBERS_PER_TEAM = 60
@@ -143,9 +152,10 @@ export async function answerInvite(req, res, accept) {
 export const accept = (req, res) => answerInvite(req, res, true)
 export const decline = (req, res) => answerInvite(req, res, false)
 
-// POST /api/sharing/teams/:id/guest   { enabled: true | false }   (owner only)
-// true  = guest access on (keeps the same link if it is already on)
-// false = off, the old link stops working
+// POST /api/sharing/teams/:id/guest   { enabled: true | false, regenerate?: true }   (owner only)
+// enabled true  = guest access on (keeps the same code if it is already on)
+// regenerate    = give a brand new code (the old one stops working)
+// enabled false = off, the old code stops working
 export async function guestAccess(req, res) {
     try {
         const id = readId(req.params.id)
@@ -153,12 +163,25 @@ export async function guestAccess(req, res) {
         if (typeof req.body.enabled !== 'boolean') return res.status(400).json({ error: 'enabled must be true or false' })
         const current = await getGuestCode(id, req.userId)
         if (!current) return res.status(404).json({ error: 'Team not found' })
-        let code = null
-        if (req.body.enabled) {
-            code = current.guest_code || randomBytes(18).toString('base64url')
+
+        if (!req.body.enabled) {
+            await setGuestCode(id, req.userId, null)
+            return res.json({ success: true, guest_code: null })
         }
-        await setGuestCode(id, req.userId, code)
-        return res.json({ success: true, guest_code: code })
+        if (current.guest_code && req.body.regenerate !== true) {
+            return res.json({ success: true, guest_code: current.guest_code })
+        }
+        // another team could already have this code, so try a few times
+        for (let tries = 0; tries < 6; tries += 1) {
+            const code = newGuestCode()
+            try {
+                await setGuestCode(id, req.userId, code)
+                return res.json({ success: true, guest_code: code })
+            } catch (dbError) {
+                if (dbError.code !== '23505') throw dbError
+            }
+        }
+        return res.status(500).json({ error: 'Could not make a code. Try again.' })
     } catch (error) {
         return fail(res, error, 'Failed to change guest access')
     }

@@ -55,3 +55,9 @@
   .guest-actions .guest-link { display: none; }
   .guest-footer { padding: 18px 16px 24px; }
 }
+
+.guest-code-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 12px 14px; border-radius: 12px; background: #fff; }
+.guest-code-box small { flex: 1 0 100%; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .1em; }
+.guest-code-box strong { color: var(--blue); font-family: Consolas, 'SFMono-Regular', Menlo, monospace; font-size: 26px; letter-spacing: .08em; }
+.guest-access-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.guest-open input { text-transform: none; }

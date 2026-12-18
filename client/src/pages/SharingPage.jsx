@@ -169,29 +169,50 @@ function MemberRow({ member, canRemove, onRemove }) {
   )
 }
 
-function GuestAccess({ team, reload, setError }) {
-  const [copied, setCopied] = useState(false)
-  const link = team.guest_code ? `${window.location.origin}/guest/${team.guest_code}` : ''
+// abc-def-ghj is easier to read out loud than abcdefghj
+function showCode(code) {
+  return /^[a-z2-9]{9}$/.test(code) ? `${code.slice(0, 3)}-${code.slice(3, 6)}-${code.slice(6)}` : code
+}
 
-  async function setEnabled(enabled) {
-    if (!enabled && !window.confirm('Turn off guest access? The old link will stop working.')) return
+function GuestAccess({ team, reload, setError }) {
+  const [copied, setCopied] = useState('')
+  const code = team.guest_code ? showCode(team.guest_code) : ''
+  const link = code ? `${window.location.origin}/guest/${code}` : ''
+  const message = `Open our class files here, no account needed: ${link}\nOr go to ${window.location.origin}/guest and type the code ${code}`
+
+  async function setEnabled(enabled, regenerate = false) {
+    if (!enabled && !window.confirm('Turn off guest access? The code and link will stop working.')) return
+    if (regenerate && !window.confirm('Make a new code? The old code and link will stop working.')) return
     try {
       setError('')
-      await api(`/sharing/teams/${team.id}/guest`, { method: 'POST', body: { enabled } })
+      await api(`/sharing/teams/${team.id}/guest`, { method: 'POST', body: { enabled, regenerate } })
       await reload()
     } catch (error) {
       setError(error.message)
     }
   }
 
-  async function copy() {
+  async function copy(text, label) {
     try {
-      await navigator.clipboard.writeText(link)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 2000)
+      await navigator.clipboard.writeText(text)
+      setCopied(label)
+      window.setTimeout(() => setCopied(''), 2000)
     } catch {
-      setError('Could not copy. Select the link and copy it by hand.')
+      setError('Could not copy. Select the text and copy it by hand.')
     }
+  }
+
+  async function share() {
+    // Phones open their share sheet. Computers open WhatsApp.
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: team.name, text: message })
+      } catch {
+        // the person closed the share sheet
+      }
+      return
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener')
   }
 
   return (
@@ -204,14 +225,23 @@ function GuestAccess({ team, reload, setError }) {
       </div>
       {team.guest_code ? (
         <>
-          <p>Anyone with this link can read and download what this team shares, without an account. They cannot change anything.</p>
+          <p>Anyone with this code or link can read and download what this team shares, without an account. They cannot change anything.</p>
+          <div className="guest-code-box">
+            <small>TEAM CODE</small>
+            <strong>{code}</strong>
+            <ActionButton onClick={() => copy(code, 'code')}>{copied === 'code' ? 'Copied' : 'Copy code'}</ActionButton>
+          </div>
           <div className="guest-link-row">
             <input aria-label="Guest link" onFocus={(event) => event.currentTarget.select()} readOnly value={link} />
-            <ActionButton onClick={copy} variant="primary">{copied ? 'Copied' : 'Copy'}</ActionButton>
+            <ActionButton onClick={() => copy(link, 'link')}>{copied === 'link' ? 'Copied' : 'Copy link'}</ActionButton>
+          </div>
+          <div className="guest-access-actions">
+            <ActionButton onClick={share} variant="primary">Share</ActionButton>
+            <button className="text-button" onClick={() => setEnabled(true, true)} type="button">New code</button>
           </div>
         </>
       ) : (
-        <p>Let people without an account open this team's shared folders with a private link.</p>
+        <p>Let people without an account open this team's shared folders with a short code or private link.</p>
       )}
     </div>
   )

@@ -28,10 +28,12 @@ function writeSaved(list) {
   }
 }
 
-// Accepts a bare code or a whole pasted link
+// Accepts a whole pasted link, or a code typed like "abc-def-ghj" or "ABC DEF GHJ"
 function readCode(text) {
-  const match = String(text).trim().match(/([A-Za-z0-9_-]{8,64})\/?$/)
-  return match ? match[1] : ''
+  let value = String(text).trim()
+  if (value.includes('/')) value = value.replace(/\/+$/, '').split('/').pop()
+  value = value.replace(/\s+/g, '')
+  return /^[A-Za-z0-9_-]{8,64}$/.test(value) ? value : ''
 }
 
 function GuestTopBar() {
@@ -61,7 +63,7 @@ function Landing() {
   function open(event) {
     event.preventDefault()
     const code = readCode(text)
-    if (!code) return setError('Paste the team link or code you were given.')
+    if (!code) return setError('Type the team code or paste the link you were given.')
     navigate(`/guest/${code}`)
   }
 
@@ -75,12 +77,12 @@ function Landing() {
       <section className="guest-hero">
         <p className="guest-eyebrow">NO ACCOUNT NEEDED</p>
         <h1>Open your team's files</h1>
-        <p className="guest-sub">Paste the team link or code your class admin gave you. You can read and download the shared slides straight away.</p>
+        <p className="guest-sub">Type the team code your class admin gave you, like abc-def-ghj, or paste their link. You can read and download the shared slides straight away.</p>
         <form className="guest-open" onSubmit={open}>
           <input
-            aria-label="Team link or code"
+            aria-label="Team code or link"
             onChange={(event) => { setText(event.currentTarget.value); setError('') }}
-            placeholder="Paste team link or code"
+            placeholder="Team code, e.g. abc-def-ghj"
             value={text}
           />
           <button className="action-button action-button-primary" type="submit">Open team</button>

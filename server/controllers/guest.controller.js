@@ -1,4 +1,5 @@
 import { BUCKET, supabase } from '../config/storage.js'
+import { isBlocked, recordMiss } from '../middleware/guestLimit.js'
 import {
     findTeamByGuestCode, findTeamFile, findTeamFolder, listFolderFiles, listTeamFiles, listTeamFolders
 } from '../model/guest.model.js'
@@ -8,16 +9,31 @@ function readId(value) {
     return Number.isInteger(id) && id > 0 ? id : null
 }
 
-// Guest codes are long random strings. Anything else is refused before touching the database.
+// Short codes look like abc-def-ghj (9 letters and numbers). People may type them with
+// dashes, spaces or capitals, so we clean the text up. Older long links still work as they are.
 async function teamFor(req, res) {
-    const code = req.params.code
-    if (typeof code !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(code)) {
-        res.status(404).json({ error: 'This team link is not right, or it has been turned off.' })
+    const notFound = { error: 'This team link or code is not right, or it has been turned off.' }
+    const address = req.ip || 'unknown'
+    if (isBlocked(address)) {
+        res.status(429).json({ error: 'Too many wrong codes. Please wait a few minutes and try again.' })
         return null
     }
-    const team = await findTeamByGuestCode(code)
+
+    const code = typeof req.params.code === 'string' ? req.params.code.trim() : ''
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(code)) {
+        recordMiss(address)
+        res.status(404).json(notFound)
+        return null
+    }
+
+    let team = await findTeamByGuestCode(code)
     if (!team) {
-        res.status(404).json({ error: 'This team link is not right, or it has been turned off.' })
+        const short = code.replace(/[-_]/g, '').toLowerCase()
+        if (short.length === 9) team = await findTeamByGuestCode(short)
+    }
+    if (!team) {
+        recordMiss(address)
+        res.status(404).json(notFound)
         return null
     }
     return team
