@@ -61,3 +61,12 @@
 .guest-code-box strong { color: var(--blue); font-family: Consolas, 'SFMono-Regular', Menlo, monospace; font-size: 26px; letter-spacing: .08em; }
 .guest-access-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .guest-open input { text-transform: none; }
+
+.guest-back-btn {
+  background: var(--blue);
+  color: #fff;
+  border-radius: 999px;
+  padding: 10px 18px;
+  font-size: 14px;
+}
+.guest-back-btn:hover { background: var(--blue); opacity: .9; }

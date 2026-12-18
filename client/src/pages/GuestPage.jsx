@@ -235,7 +235,7 @@ function TeamView({ code }) {
             <h2 className="files-label">{openFolder ? `${openFolder.name} · from ${openFolder.owner_name}` : 'Shared files'}</h2>
             {openFolder && (
               <span className="files-label-actions">
-                <button className="text-button" onClick={() => setOpenFolder(null)} type="button">Back to folders</button>
+                <button className="text-button guest-back-btn" onClick={() => setOpenFolder(null)} type="button" style={{}}>Back to folders</button>
               </span>
             )}
           </div>
