@@ -5,7 +5,7 @@ const FILE_COLS = `f.id::int AS id, f.folder_id::int AS folder_id, f.name, f.mim
 // The team behind a guest code (only while guest access is on)
 export async function findTeamByGuestCode(code) {
     const results = await pool.query(
-        `SELECT t.id::int AS id, t.name, u.name AS owner_name
+        `SELECT t.id::int AS id, t.name, t.guest_pass_hash, u.name AS owner_name
          FROM teams t JOIN users u ON u.id = t.owner_id
          WHERE t.guest_code = $1`,
         [code]

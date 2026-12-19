@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
 import {
-    accept, decline, dropMember, guestAccess, inviteMember, makeTeam, removeTeam, share, sharedFileUrl,
+    accept, decline, dropMember, guestAccess, guestPasscode, inviteMember, makeTeam, removeTeam, share, sharedFileUrl,
     sharedFolderFiles, sharesOf, teams, unshare, withMe
 } from '../controllers/sharing.controller.js'
 
@@ -17,6 +17,7 @@ router.delete('/teams/:id/members', dropMember)
 router.post('/teams/:id/accept', accept)
 router.post('/teams/:id/decline', decline)
 router.post('/teams/:id/guest', guestAccess)
+router.post('/teams/:id/guest-passcode', guestPasscode)
 
 // sharing my folders / files
 router.get('/shares', sharesOf)

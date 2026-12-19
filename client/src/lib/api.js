@@ -18,6 +18,12 @@ export async function api(path, options ={}){
     if(!isForm){
         headers['Content-Type'] = 'application/json'
     }
+    if(path.startsWith('/guest/')){
+        try {
+            const pass = window.sessionStorage.getItem('my-hub.guest-pass')
+            if(pass) headers['X-Guest-Pass'] = pass
+        } catch { /* private mode: no passcode sent */ }
+    }
     const token = getToken()
     if(token){
         headers.Authorization = 'Bearer ' + token
@@ -36,7 +42,9 @@ export async function api(path, options ={}){
     if (res.status === 204) return null
     const data = await res.json()
     if(!res.ok){
-        throw new Error(data.error || 'Something went wrong')
+        const error = new Error(data.error || 'Something went wrong')
+        if(data.needs_passcode) error.needsPasscode = true
+        throw error
     }
     return data
 }

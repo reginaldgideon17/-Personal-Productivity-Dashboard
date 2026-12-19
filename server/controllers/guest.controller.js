@@ -1,4 +1,5 @@
 import { BUCKET, supabase } from '../config/storage.js'
+import { passcodeMatches } from '../config/guestPass.js'
 import { isBlocked, recordMiss } from '../middleware/guestLimit.js'
 import {
     findTeamByGuestCode, findTeamFile, findTeamFolder, listFolderFiles, listTeamFiles, listTeamFolders
@@ -9,18 +10,18 @@ function readId(value) {
     return Number.isInteger(id) && id > 0 ? id : null
 }
 
-// Short codes look like abc-def-ghj (9 letters and numbers). People may type them with
-// dashes, spaces or capitals, so we clean the text up. Older long links still work as they are.
+// Team codes are 6 digits (482-193). People may type them with dashes or spaces, so we clean the text up.
+// Older 9-letter codes and the very first long links keep working too.
 async function teamFor(req, res) {
     const notFound = { error: 'This team link or code is not right, or it has been turned off.' }
     const address = req.ip || 'unknown'
     if (isBlocked(address)) {
-        res.status(429).json({ error: 'Too many wrong codes. Please wait a few minutes and try again.' })
+        res.status(429).json({ error: 'Too many wrong tries. Please wait a few minutes and try again.' })
         return null
     }
 
     const code = typeof req.params.code === 'string' ? req.params.code.trim() : ''
-    if (!/^[A-Za-z0-9_-]{8,64}$/.test(code)) {
+    if (!/^[A-Za-z0-9_-]{6,64}$/.test(code)) {
         recordMiss(address)
         res.status(404).json(notFound)
         return null
@@ -28,13 +29,28 @@ async function teamFor(req, res) {
 
     let team = await findTeamByGuestCode(code)
     if (!team) {
-        const short = code.replace(/[-_]/g, '').toLowerCase()
-        if (short.length === 9) team = await findTeamByGuestCode(short)
+        const short = code.replace(/[-_]/g, '')
+        if (/^\d{6}$/.test(short)) team = await findTeamByGuestCode(short)
+        else if (short.length === 9) team = await findTeamByGuestCode(short.toLowerCase())
     }
     if (!team) {
         recordMiss(address)
         res.status(404).json(notFound)
         return null
+    }
+
+    // Some teams also ask for a passcode, sent in the X-Guest-Pass header
+    if (team.guest_pass_hash) {
+        const given = req.get('x-guest-pass')
+        if (!given) {
+            res.status(401).json({ error: 'This team needs a passcode.', needs_passcode: true })
+            return null
+        }
+        if (!passcodeMatches(team.id, given, team.guest_pass_hash)) {
+            recordMiss(address)
+            res.status(401).json({ error: 'That passcode is not right.', needs_passcode: true })
+            return null
+        }
     }
     return team
 }

@@ -169,16 +169,18 @@ function MemberRow({ member, canRemove, onRemove }) {
   )
 }
 
-// abc-def-ghj is easier to read out loud than abcdefghj
+// 482-193 is easier to read out loud than 482193 (older 9-letter codes get dashes too)
 function showCode(code) {
+  if (/^\d{6}$/.test(code)) return `${code.slice(0, 3)}-${code.slice(3)}`
   return /^[a-z2-9]{9}$/.test(code) ? `${code.slice(0, 3)}-${code.slice(3, 6)}-${code.slice(6)}` : code
 }
 
 function GuestAccess({ team, reload, setError }) {
   const [copied, setCopied] = useState('')
+  const [passcode, setPasscode] = useState('')
   const code = team.guest_code ? showCode(team.guest_code) : ''
   const link = code ? `${window.location.origin}/guest/${code}` : ''
-  const message = `Open our class files here, no account needed: ${link}\nOr go to ${window.location.origin}/guest and type the code ${code}`
+  const message = `Open our class files here, no account needed: ${link}\nOr go to ${window.location.origin}/guest and type the code ${code}${team.has_passcode ? '\nIt also needs a passcode. Ask me for it.' : ''}`
 
   async function setEnabled(enabled, regenerate = false) {
     if (!enabled && !window.confirm('Turn off guest access? The code and link will stop working.')) return
@@ -186,6 +188,17 @@ function GuestAccess({ team, reload, setError }) {
     try {
       setError('')
       await api(`/sharing/teams/${team.id}/guest`, { method: 'POST', body: { enabled, regenerate } })
+      await reload()
+    } catch (error) {
+      setError(error.message)
+    }
+  }
+
+  async function savePasscode(value) {
+    try {
+      setError('')
+      await api(`/sharing/teams/${team.id}/guest-passcode`, { method: 'POST', body: { passcode: value } })
+      setPasscode('')
       await reload()
     } catch (error) {
       setError(error.message)
@@ -234,6 +247,20 @@ function GuestAccess({ team, reload, setError }) {
           <div className="guest-link-row">
             <input aria-label="Guest link" onFocus={(event) => event.currentTarget.select()} readOnly value={link} />
             <ActionButton onClick={() => copy(link, 'link')}>{copied === 'link' ? 'Copied' : 'Copy link'}</ActionButton>
+          </div>
+          <div className="guest-pass-box">
+            <small>PASSCODE (OPTIONAL)</small>
+            {team.has_passcode ? (
+              <p>A passcode is on. Guests must type it after the code. <button className="text-button text-button-danger" onClick={() => savePasscode('')} type="button">Remove passcode</button></p>
+            ) : (
+              <>
+                <p>Add a passcode so a guessed code alone is not enough.</p>
+                <form className="guest-pass-form" onSubmit={(event) => { event.preventDefault(); if (passcode.trim()) savePasscode(passcode.trim()) }}>
+                  <input aria-label="New passcode" autoComplete="off" maxLength={20} onChange={(event) => setPasscode(event.target.value)} placeholder="4 to 20 characters" value={passcode} />
+                  <button className="action-button action-button-outline" disabled={passcode.trim().length < 4} type="submit">Set passcode</button>
+                </form>
+              </>
+            )}
           </div>
           <div className="guest-access-actions">
             <ActionButton onClick={share} variant="primary">Share</ActionButton>

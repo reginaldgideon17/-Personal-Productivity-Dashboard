@@ -1,19 +1,16 @@
 import { randomInt } from 'node:crypto'
 import { BUCKET, supabase } from '../config/storage.js'
+import { hashPasscode } from '../config/guestPass.js'
 import { findFile, folderBelongsToUser } from '../model/file.model.js'
 import {
     acceptInvite, addMember, canUseTeam, countMembers, countTeamsOwnedBy, createShare, createTeam,
-    declineInvite, deleteShare, deleteTeam, findSharedFile, getGuestCode, setGuestCode, findSharedFolder, findTeam, getUserEmail,
+    declineInvite, deleteShare, deleteTeam, findSharedFile, getGuestCode, setGuestCode, setGuestPass, findSharedFolder, findTeam, getUserEmail,
     listFilesOfFolder, listSharedFiles, listSharedFolders, listSharesOf, listTeams, removeMember
 } from '../model/sharing.model.js'
 
-// Letters and numbers that are hard to mix up (no 0/o, 1/l/i)
-const CODE_LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789'
-
+// Team codes are 6 digits, like 482193. They are easy to say and remember.
 function newGuestCode() {
-    let code = ''
-    for (let i = 0; i < 9; i += 1) code += CODE_LETTERS[randomInt(CODE_LETTERS.length)]
-    return code
+    return String(randomInt(100000, 1000000))
 }
 
 const MAX_TEAMS_PER_USER = 20
@@ -156,6 +153,27 @@ export const decline = (req, res) => answerInvite(req, res, false)
 // enabled true  = guest access on (keeps the same code if it is already on)
 // regenerate    = give a brand new code (the old one stops working)
 // enabled false = off, the old code stops working
+export async function guestPasscode(req, res) {
+    try {
+        const id = readId(req.params.id)
+        if (!id) return res.status(400).json({ error: 'Id is invalid' })
+        const raw = req.body.passcode
+        let hash = null
+        if (raw !== null && raw !== undefined && raw !== '') {
+            const passcode = typeof raw === 'string' ? raw.trim() : ''
+            if (passcode.length < 4 || passcode.length > 20) {
+                return res.status(400).json({ error: 'The passcode must be 4 to 20 characters.' })
+            }
+            hash = hashPasscode(id, passcode)
+        }
+        const done = await setGuestPass(id, req.userId, hash)
+        if (!done) return res.status(404).json({ error: 'Team not found' })
+        return res.json({ success: true, has_passcode: hash !== null })
+    } catch (error) {
+        return fail(res, error, 'Failed to change the passcode')
+    }
+}
+
 export async function guestAccess(req, res) {
     try {
         const id = readId(req.params.id)

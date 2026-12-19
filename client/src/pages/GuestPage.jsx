@@ -28,12 +28,12 @@ function writeSaved(list) {
   }
 }
 
-// Accepts a whole pasted link, or a code typed like "abc-def-ghj" or "ABC DEF GHJ"
+// Accepts a whole pasted link, or a code typed like "482-193" or "ABC DEF GHJ"
 function readCode(text) {
   let value = String(text).trim()
   if (value.includes('/')) value = value.replace(/\/+$/, '').split('/').pop()
   value = value.replace(/\s+/g, '')
-  return /^[A-Za-z0-9_-]{8,64}$/.test(value) ? value : ''
+  return /^[A-Za-z0-9_-]{6,64}$/.test(value) ? value : ''
 }
 
 function GuestTopBar() {
@@ -77,12 +77,12 @@ function Landing() {
       <section className="guest-hero">
         <p className="guest-eyebrow">NO ACCOUNT NEEDED</p>
         <h1>Open your team's files</h1>
-        <p className="guest-sub">Type the team code your class admin gave you, like abc-def-ghj, or paste their link. You can read and download the shared slides straight away.</p>
+        <p className="guest-sub">Type the team code your class admin gave you, like 482-193, or paste their link. You can read and download the shared slides straight away.</p>
         <form className="guest-open" onSubmit={open}>
           <input
             aria-label="Team code or link"
             onChange={(event) => { setText(event.currentTarget.value); setError('') }}
-            placeholder="Team code, e.g. abc-def-ghj"
+            placeholder="Team code, e.g. 482-193"
             value={text}
           />
           <button className="action-button action-button-primary" type="submit">Open team</button>
@@ -133,6 +133,8 @@ function TeamView({ code }) {
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [needsPass, setNeedsPass] = useState(false)
+  const [pass, setPass] = useState('')
   const base = `/guest/teams/${code}`
   const fileBase = `${base}/files`
 
@@ -145,6 +147,7 @@ function TeamView({ code }) {
       const rest = readSaved().filter((item) => item.code !== code)
       writeSaved([{ code, name: data.data.team.name, owner_name: data.data.team.owner_name }, ...rest])
     } catch (error) {
+      setNeedsPass(Boolean(error.needsPasscode))
       setError(error.message)
     } finally {
       setLoading(false)
@@ -175,7 +178,34 @@ function TeamView({ code }) {
     }
   }
 
+  function unlock(event) {
+    event.preventDefault()
+    if (!pass.trim()) return
+    try {
+      window.sessionStorage.setItem('my-hub.guest-pass', pass.trim())
+    } catch {
+      // private mode: the passcode will not be remembered
+    }
+    setError('')
+    setLoading(true)
+    load()
+  }
+
   if (loading) return <p className="files-empty">Loading…</p>
+  if (!team && needsPass) {
+    return (
+      <section className="guest-hero">
+        <p className="guest-eyebrow">PASSCODE NEEDED</p>
+        <h1>This team is protected</h1>
+        <p className="guest-sub">Ask your class admin for the passcode.</p>
+        <form className="guest-open" onSubmit={unlock}>
+          <input aria-label="Passcode" autoComplete="off" autoFocus onChange={(event) => { setPass(event.target.value); setError('') }} placeholder="Passcode" type="password" value={pass} />
+          <button className="action-button action-button-primary" type="submit">Unlock</button>
+        </form>
+        {error && error !== 'This team needs a passcode.' && <p className="files-error" role="alert">{error}</p>}
+      </section>
+    )
+  }
   if (!team) {
     return (
       <section className="guest-hero">
