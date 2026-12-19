@@ -10,6 +10,7 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx'
 import SharingPage from './pages/SharingPage.jsx'
 import GuestPage from './pages/GuestPage.jsx'
 import { getToken } from './lib/api.js'
+import NotFoundPage from './pages/NotFoundPage.jsx'
 import { useEffect } from 'react'
 // Visitors who are not signed in land on the guest page first
 function Home() {
@@ -42,7 +43,7 @@ export default function App() {
       <Route path='/notes' element={<NotesPage/>}/>
       <Route path='/sharing' element={<SharingPage/>}/>
       <Route path='/settings' element={<SettingsPage/>}/>
-      <Route path='*' element={<Navigate to='/' replace/>}/>
+      <Route path='*' element={<NotFoundPage/>}/>
 
 
     </Routes>
