@@ -214,7 +214,7 @@ function TeamView({ code }) {
       {!openFolder && (
         <section className="files-block">
           <h2 className="files-label">Folders</h2>
-          <div className="folders-grid">
+          <div className="folders-grid wrap">
             {shownFolders.map((folder) => (
               <button className="folder-card" key={folder.id} onClick={() => openSharedFolder(folder)} type="button">
                 <span className="folder-card-top">{folder.file_count} {folder.file_count === 1 ? 'file' : 'files'}</span>

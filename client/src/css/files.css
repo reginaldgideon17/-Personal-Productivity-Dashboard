@@ -93,6 +93,8 @@
   .files-content .page-header-tools .action-button { flex: 1; }
   .folders-grid { display: flex; margin: 0 -14px; padding: 12px 14px 4px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-left: 14px; gap: 12px; }
   .folder-card { min-width: 152px; min-height: 104px; flex: 0 0 152px; scroll-snap-align: start; }
+  .folders-grid.wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; padding: 12px 0 4px; overflow: visible; gap: 12px; }
+  .folders-grid.wrap .folder-card { min-width: 0; flex: none; }
   .file-table-head { display: none; }
   .file-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 0 4px; }
   .col-folder, .col-date, .col-size { display: none; }
